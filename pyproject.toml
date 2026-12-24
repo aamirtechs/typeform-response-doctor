@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "typeform-response-doctor"
+version = "1.0.0"
+description = "Offline auditor for a Typeform responses CSV export: duplicate Network IDs, emails and answer sets, speeders, partial and blank responses, fake and disposable emails, hidden field gaps, straight lining, bot bursts, score contradictions"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+
+[project.scripts]
+typeform-response-doctor = "typeform_response_doctor:main_entry"
+
+[tool.setuptools]
+py-modules = ["typeform_response_doctor"]

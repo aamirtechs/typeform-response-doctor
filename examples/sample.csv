@@ -1,0 +1,35 @@
+#,Start Date (UTC),Submit Date (UTC),Network ID,Response Type,What's your name?,What's your email?,How likely are you to recommend us? (0-10),Rate speed (1-5),Rate quality (1-5),Rate support (1-5),Rate value (1-5),Which features do you use? - Reports,Which features do you use? - Alerts,Which features do you use? - Exports,Any other feedback?,score,utm_source,utm_medium,Ending
+r001,2026-12-10 09:00:00,2026-12-10 09:03:30,net-1000,Completed,Sara Kim,sara.kim@gmail.com,9,5,4,5,4,1,0,1,The weekly report saves our team an hour every Monday.,45,newsletter,email,Thank you
+r002,2026-12-11 10:11:00,2026-12-11 10:14:55,net-1001,Completed,Ana Ruiz,ana.ruiz@outlook.com,8,4,5,4,3,1,1,0,Onboarding was smooth and support replied within the hour.,52,google,cpc,Book a demo
+r003,2026-12-12 11:22:00,2026-12-12 11:26:20,net-1002,Completed,Tom Reed,tom.reed@yahoo.com,10,5,5,4,5,0,1,1,Exports could be faster but the data is always accurate.,59,partner,referral,Thank you
+r004,2026-12-13 12:33:00,2026-12-13 12:37:45,net-1003,Completed,Maya Chen,maya.chen@icloud.com,7,4,3,5,4,1,0,0,We moved our whole team over after the trial last month.,66,producthunt,social,Book a demo
+r005,2026-12-14 13:44:00,2026-12-14 13:49:10,net-1004,Completed,Jonas Weber,jonas.weber@proton.me,9,4,4,5,3,0,1,0,The alerts caught a billing problem before our customers did.,73,newsletter,email,Thank you
+r006,2026-12-15 14:55:00,2026-12-15 15:00:35,net-1005,Completed,Priya Nair,priya.nair@gmail.com,6,3,4,3,4,1,1,1,A mobile view of the dashboard would help our field team.,80,google,cpc,Book a demo
+r001,2026-12-16 09:00:00,2026-12-16 09:04:10,net-1006,Completed,Lucas Silva,lucas.silva@outlook.com,8,5,3,4,4,0,0,1,Pricing is fair for the number of seats we actually use.,87,partner,referral,Thank you
+r008,2026-12-16 14:00:00,2026-12-16 14:05:00,net-1001,Completed,Ana Ruiz,ana.ruiz@outlook.com,8,4,5,4,3,1,1,0,Onboarding was smooth and support replied within the hour.,52,google,cpc,Book a demo
+r009,2026-12-17 09:00:00,2026-12-17 09:04:00,net-1008,Completed,Noah Brown,not-an-email,7,5,4,3,5,1,1,0,It replaced three spreadsheets we used to update by hand.,51,newsletter,,Thank you
+r010,2026-12-17 11:00:00,2026-12-17 14:00:00,net-1009,Completed,Lena Fischer,info@mailinator.com,10,4,5,5,3,0,1,1,The new charts made our board update much easier to read.,58,google,,Book a demo
+r011,2026-12-17 15:00:00,2026-12-17 15:00:03,net-1010,Completed,Omar Haddad,omar.h@gmial.com,8,3,4,4,5,1,0,0,Integrations with our CRM worked without any custom code.,150,partner,,Thank you
+r012,2026-12-18 09:00:00,2026-12-18 09:00:30,net-1011,Completed,Grace Lee,a@a.com,6,4,2,4,3,0,1,0,Load times improved a lot after the spring update shipped.,72,producthunt,,Book a demo
+r013,2026-12-18 12:00:00,2026-12-18 11:50:00,net-1012,Completed,Felix Braun,felix.braun@proton.me,9,5,4,5,4,1,1,1,I would like saved filters for each of our client accounts.,79,newsletter,,Thank you
+r014,2027-01-05 10:00:00,2027-01-05 10:04:00,net-1013,Completed,Nina Petrova,nina.petrova@yahoo.com,8,4,5,4,3,0,0,1,Support sent a short video that solved our import problem.,86,google,,Book a demo
+r015,2026-12-18 16:00:00,not-a-date,net-1014,Completed,David Osei,david.osei@gmail.com,10,5,5,4,5,1,0,1,The audit log gives our finance team real peace of mind.,93,partner,,Thank you
+r016,2026-12-19 09:00:00,2026-12-19 09:02:00,net-1015,Partial,Hana Sato,hana.sato@icloud.com,,,,,,,,,,,producthunt,,
+r017,2026-12-19 11:00:00,2026-12-19 11:01:30,net-1016,Partial,,,,,,,,,,,,,,,
+r018,2026-12-19 14:00:00,,net-1017,Completed,Ivy Zhang,ivy.zhang@gmail.com,6,3,4,3,4,1,0,0,Bulk editing tags is still slower than I would like it.,64,google,,Book a demo
+,2026-12-20 09:00:00,2026-12-20 09:04:20,,Completed,Paul Dubois,paul.dubois@yahoo.com,8,5,3,4,4,0,1,0,The summary email every Friday is genuinely useful to us.,71,partner,,Thank you
+r020,,2026-12-20 12:04:40,net-1019,Completed,Ruth Cohen,,9,3,5,5,4,1,1,1,Dark mode would be kind on the eyes during night shifts.,78,producthunt,social,Book a demo
+r021,2026-12-20 15:00:00,2026-12-20 15:03:50,net-1020,Completed,Samir Patel,samir.patel@gmail.com,3,3,3,3,3,0,0,0,We trust the numbers now that duplicates are easy to spot.,85,newsletter,email,Thank you
+r022,2026-12-21 09:00:00,2026-12-21 09:04:10,net-1021,Completed,Tara Murphy,tara.murphy@outlook.com,10,4,5,5,3,1,0,1,test,92,google,cpc,Book a demo
+r023,2026-12-21 12:00:00,2026-12-21 12:04:30,net-1022,Completed,Victor Lind,victor.lind@icloud.com,8,3,4,4,5,1,1,0,ASDFGH ASDFGH ASDFGH ASDFGH,49,partner,referral,Thank you
+r024,2026-12-21 15:00:00,2026-12-21 15:04:00,net-1023,Completed,Wendy Ho,wendy.ho@yahoo.com,6,4,2,4,3,0,1,1,Permissions per project keep client data properly separated.,-5,producthunt,social,Book a demo
+r025,2026-12-21 17:00:00,2026-12-21 17:05:00,net-1024,Completed,Yusuf Ali,yusuf.ali@gmail.com,9,5,4,5,4,yes,1,0,Offline drafts saved a survey session on a train journey.,high,newsletter,email,Thank you
+r026,2026-12-22 08:00:00,2026-12-22 08:03:20,net-1025,Partial,Zoe Martin,zoe.martin@outlook.com,8,4,5,,,0,1,0,,55,google,cpc,
+r027,2026-12-22 13:00:00,2026-12-22 13:04:50,net-1026,Completed,,adam.novak@proton.me,10,5,5,4,5,1,1,1,,77,partner,referral,
+r028,2026-12-22 08:56:00,2026-12-22 09:00:00,net-1027,Completed,Beth Carter,beth.carter@gmail.com,7,4,3,5,4,0,0,1,Response notifications arrive exactly when we expect them.,84,producthunt,social,Book a demo
+r029,2026-12-22 08:55:55,2026-12-22 09:00:10,net-1028,Completed,Carl Jensen,carl.jensen@yahoo.com,9,4,4,5,3,1,0,1,The help centre articles are short and actually current.,91,newsletter,email,Thank you
+r030,2026-12-22 08:55:50,2026-12-22 09:00:20,net-1029,Completed,Dana White,dana.white@icloud.com,6,3,4,3,4,1,1,0,We renewed early because the team refused to go back.,48,google,cpc,Book a demo
+r031,2026-12-22 08:55:45,2026-12-22 09:00:30,net-1030,Completed,Eli Cohen,eli.cohen@outlook.com,8,5,3,4,4,0,1,1,Conditional logic questions cut our form length in half.,55,partner,referral,Thank you
+r032,2026-12-22 08:55:40,2026-12-22 09:00:40,net-1031,Completed,Fay Ahmed,fay.ahmed@gmail.com,9,3,5,5,4,1,0,0,A yearly billing discount would suit our budget cycle.,62,producthunt,social,Book a demo
+r033,2026-12-22 08:55:35,2026-12-22 09:00:50,net-1032,Completed,Gus Meyer,gus.meyer@proton.me,7,5,4,3,5,0,1,0,The mobile form feels native and respondents finish it.,69,newsletter,email,Thank you
+r099,2026-12-22 10:00:00,only-three-fields

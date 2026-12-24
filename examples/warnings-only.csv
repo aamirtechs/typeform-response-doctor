@@ -1,0 +1,13 @@
+#,Start Date (UTC),Submit Date (UTC),Network ID,Response Type,What's your name?,What's your email?,How likely are you to recommend us? (0-10),Rate speed (1-5),Rate quality (1-5),Rate support (1-5),Rate value (1-5),Which features do you use? - Reports,Which features do you use? - Alerts,Which features do you use? - Exports,Any other feedback?,score,utm_source,utm_medium,Ending
+w001,2026-12-12 08:00:00,2026-12-12 08:04:00,net-1000,Completed,Sara Kim,sara.kim@gmail.com,9,5,4,5,4,1,0,1,The weekly report saves our team an hour every Monday.,45,newsletter,email,Thank you
+w002,2026-12-13 09:07:00,2026-12-13 09:12:00,net-1001,Completed,Ana Ruiz,info@acmecorp.com,8,4,5,4,3,1,1,0,Onboarding was smooth and support replied within the hour.,52,google,,Book a demo
+w003,2026-12-14 10:14:00,2026-12-14 10:17:30,net-1002,Completed,Tom Reed,lena.k@mailinator.com,10,5,5,4,5,0,1,1,Exports could be faster but the data is always accurate.,140,partner,referral,Thank you
+w004,2026-12-15 11:21:00,2026-12-15 13:21:00,net-1003,Completed,Maya Chen,omar.h@gmial.com,7,4,3,5,4,1,0,0,We moved our whole team over after the trial last month.,66,producthunt,,Book a demo
+w005,2026-12-16 12:28:00,2026-12-16 12:32:30,net-1004,Completed,Jonas Weber,test@test.com,9,4,4,5,3,0,1,0,The alerts caught a billing problem before our customers did.,73,newsletter,email,Thank you
+w006,2026-12-17 13:35:00,2026-12-17 13:40:30,net-1005,Completed,Priya Nair,sara.kim@gmail.com,6,3,4,3,4,1,1,1,A mobile view of the dashboard would help our field team.,80,google,,Book a demo
+w007,2026-12-18 14:42:00,2026-12-18 14:45:10,net-1000,Completed,Lucas Silva,lucas.silva@outlook.com,8,5,3,4,4,0,0,1,Pricing is fair for the number of seats we actually use.,87,partner,referral,Thank you
+w008,2026-12-19 15:49:00,2026-12-19 15:49:06,net-1007,Completed,Emma Wilson,emma.wilson@yahoo.com,9,3,5,5,4,1,0,1,Search inside old responses is the feature I use most.,94,producthunt,,Book a demo
+w009,2026-12-20 08:06:00,2026-12-20 08:10:20,net-1008,Completed,Noah Brown,noah.brown@gmail.com,4,4,4,4,4,1,1,0,It replaced three spreadsheets we used to update by hand.,51,newsletter,email,Thank you
+w010,2026-12-21 09:13:00,2026-12-21 09:18:10,net-1009,Completed,Lena Fischer,lena.fischer@icloud.com,10,4,5,5,3,0,1,1,THIS FORM TOOK FAR TOO LONG TO FINISH TODAY,58,google,,Book a demo
+w011,2026-12-22 10:20:00,2026-12-22 10:23:40,net-1010,Completed,,omar.haddad@outlook.com,8,3,4,4,5,1,0,0,asdf asdf asdf,65,partner,referral,Thank you
+w012,2026-12-23 11:27:00,2026-12-23 11:30:00,net-1011,Partial,Grace Lee,grace.lee@gmail.com,6,,,,,0,0,0,,,producthunt,social,

@@ -1,0 +1,2182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typeform Response Doctor - AamirTechs</title>
+<style>
+:root{--navy:#0b1f3a;--gold:#d4a72c;--bg:#f6f8fb;--ink:#1c2733;--muted:#5b6b7c;--line:#d9e1ea}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:28px 20px;border-bottom:4px solid var(--gold)}
+header .wrap{max-width:880px;margin:0 auto}
+header h1{margin:0 0 6px;font-size:1.6rem}
+header p{margin:0;color:#c8d4e4}
+main{max-width:880px;margin:24px auto;padding:0 20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(11,31,58,.08)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+.card>label:first-child{margin-top:0}
+textarea{width:100%;min-height:180px;padding:10px;border:1px solid var(--line);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem}
+input[type=text],input[type=number],select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:.95rem;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:4px}
+.grid label{margin:0 0 6px}
+.checks{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px}
+.checks label{margin:0;font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:.95rem;cursor:pointer}
+button.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+button.gold{background:var(--gold);color:#0b1f3a;font-weight:600}
+pre{background:#0b1f3a;color:#eef3f9;border-radius:8px;padding:16px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;min-height:60px;font-size:.85rem}
+footer{max-width:880px;margin:0 auto 32px;padding:0 20px;color:var(--muted);font-size:.9rem}
+footer a{color:var(--navy)}
+.hint{color:var(--muted);font-size:.85rem;margin-top:6px;font-weight:400}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Typeform Response Doctor</h1><p>Audit a Typeform responses CSV export offline: duplicate Network IDs, emails and answer sets, speeders, partial and blank responses, fake emails, hidden field gaps, straight lining, bot bursts, and score contradictions.</p></div></header>
+<main><div class="card">
+<label for="file">Input CSV file</label>
+<input type="file" id="file" accept=".csv,text/csv">
+<label for="input">Or paste or drop the Typeform responses CSV export</label>
+<textarea id="input" spellcheck="false" placeholder="Paste a Typeform responses CSV export here, drop a CSV file on this box, or load the sample."></textarea>
+<label>Options</label>
+<div class="grid">
+<div><label for="opt-format">Output <span class="hint">(--format)</span></label><select id="opt-format"><option value="text">Text</option><option value="json">JSON</option><option value="csv">CSV</option></select></div>
+<div><label for="opt-as-of">As of <span class="hint">(--as-of)</span></label><input type="text" id="opt-as-of" placeholder="YYYY-MM-DD"></div>
+<div><label for="opt-min-seconds">Speeder minimum <span class="hint">(--min-seconds)</span></label><input type="text" id="opt-min-seconds" value="10"></div>
+<div><label for="opt-fail-on">Fail on <span class="hint">(--fail-on)</span></label><select id="opt-fail-on"><option value="error">Error</option><option value="warning">Warning</option><option value="never">Never</option></select></div>
+<div><label for="opt-max">Max examples <span class="hint">(--max-examples)</span></label><input type="number" id="opt-max" step="1" value="5"></div>
+</div>
+<div class="checks">
+<label><input type="checkbox" id="opt-json"> JSON (--json)</label>
+<label><input type="checkbox" id="opt-check"> Check (--check)</label>
+<label><input type="checkbox" id="opt-strict"> Strict (--strict)</label>
+<label><input type="checkbox" id="opt-verbose"> Verbose (--verbose)</label>
+</div>
+<div class="row"><button class="gold" id="run" type="button">Run check</button><button class="alt" id="sample" type="button">Load sample</button><button class="alt" id="download" type="button">Download report</button></div>
+<p class="hint">The report matches the CLI output exactly. In the CLI, --json is a shortcut for --format json, while --check, --strict and --fail-on only set the exit code, so they never change the printed report. An empty option field means the CLI default, and an empty as-of date means today. The sample loads with --as-of 2026-12-24 so its numbers match the README.</p>
+<label for="out">Report</label>
+<pre id="out">Your report will appear here.</pre>
+</div></main>
+<footer>
+<p>Built by AamirTechs. <a href="https://aamirtechs.github.io/">All tools</a> | <a href="https://github.com/aamirtechs/typeform-response-doctor">Source</a></p>
+<p>Privacy: this tool runs 100% in your browser, nothing is uploaded.</p>
+</footer>
+<script id="core">
+// Pure logic port of typeform_response_doctor.py. No DOM access
+// in this block.
+var PY_WS_CLASS = "\\t\\n\\v\\f\\r \\x1c-\\x1f\\x85\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+var PY_STRIP_RE = new RegExp("^[" + PY_WS_CLASS + "]+|[" + PY_WS_CLASS + "]+$", "g");
+var PY_WS_RUN_RE = new RegExp("[" + PY_WS_CLASS + "]+", "g");
+function pyStrip(s) { return String(s).replace(PY_STRIP_RE, ""); }
+function pySplitWs(s) {
+  return String(s).split(PY_WS_RUN_RE).filter(function (p) { return p !== ""; });
+}
+function cpLen(s) { return Array.from(String(s)).length; }
+function cpSlice(s, n) { return Array.from(String(s)).slice(0, n).join(""); }
+function cmpPyStr(a, b) {
+  var aa = Array.from(String(a)), bb = Array.from(String(b));
+  var n = Math.min(aa.length, bb.length);
+  for (var i = 0; i < n; i++) {
+    var ca = aa[i].codePointAt(0), cb = bb[i].codePointAt(0);
+    if (ca !== cb) return ca < cb ? -1 : 1;
+  }
+  return aa.length === bb.length ? 0 : (aa.length < bb.length ? -1 : 1);
+}
+function padRightCp(s, width) {
+  s = String(s);
+  var missing = width - cpLen(s);
+  return missing > 0 ? s + " ".repeat(missing) : s;
+}
+function padLeftCp(s, width) {
+  s = String(s);
+  var missing = width - cpLen(s);
+  return missing > 0 ? " ".repeat(missing) + s : s;
+}
+var NON_PRINTABLE_RE = /[\p{C}\p{Z}]/u;
+function hexPad(cp, w) { var h = cp.toString(16); while (h.length < w) h = "0" + h; return h; }
+function pyRepr(s) {
+  s = String(s);
+  var quote = "'";
+  if (s.indexOf("'") >= 0 && s.indexOf('"') < 0) quote = '"';
+  var out = quote;
+  for (const ch of s) {
+    var cp = ch.codePointAt(0);
+    if (ch === quote || ch === "\\") out += "\\" + ch;
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (cp === 0x20 || !NON_PRINTABLE_RE.test(ch)) out += ch;
+    else if (cp < 0x100) out += "\\x" + hexPad(cp, 2);
+    else if (cp < 0x10000) out += "\\u" + hexPad(cp, 4);
+    else out += "\\U" + hexPad(cp, 8);
+  }
+  return out + quote;
+}
+function UsageError(message) { var e = new Error(message); e.isUsageError = true; return e; }
+function pyJsonEscape(s) {
+  var out = '"';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i), ch = s[i];
+    if (ch === '"') out += '\\"';
+    else if (ch === "\\") out += "\\\\";
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (ch === "\b") out += "\\b";
+    else if (ch === "\f") out += "\\f";
+    else if (c < 0x20 || c > 0x7e) {
+      var hex = c.toString(16);
+      while (hex.length < 4) hex = "0" + hex;
+      out += "\\u" + hex;
+    } else out += ch;
+  }
+  return out + '"';
+}
+function PyFloat(v) { return { __pyFloat: v }; }
+function pyFloatRepr(v) {
+  if (Number.isNaN(v)) return "nan";
+  if (v === Infinity) return "inf";
+  if (v === -Infinity) return "-inf";
+  if (v === 0) return Object.is(v, -0) ? "-0.0" : "0.0";
+  var sign = v < 0 ? "-" : "";
+  var expText = Math.abs(v).toExponential();
+  var ePos = expText.indexOf("e");
+  var mantissa = expText.slice(0, ePos);
+  var exp = parseInt(expText.slice(ePos + 1), 10);
+  var digits = mantissa.replace(".", "");
+  if (exp < -4 || exp >= 16) {
+    var mant = digits.charAt(0) +
+      (digits.length > 1 ? "." + digits.slice(1) : "");
+    var expDigits = String(Math.abs(exp));
+    if (expDigits.length < 2) expDigits = "0" + expDigits;
+    return sign + mant + "e" + (exp < 0 ? "-" : "+") + expDigits;
+  }
+  var intDigits = exp + 1;
+  if (intDigits <= 0)
+    return sign + "0." + "0".repeat(-intDigits) + digits;
+  if (digits.length <= intDigits)
+    return sign + digits + "0".repeat(intDigits - digits.length) + ".0";
+  return sign + digits.slice(0, intDigits) + "." + digits.slice(intDigits);
+}
+function pyJson(value, ind) {
+  var pad = " ".repeat(ind), pad2 = " ".repeat(ind + 2);
+  if (value === null || value === undefined) return "null";
+  if (value === true) return "true";
+  if (value === false) return "false";
+  if (typeof value === "object" && "__pyFloat" in value) {
+    var fv = value.__pyFloat;
+    if (Number.isNaN(fv)) return "NaN";
+    if (fv === Infinity) return "Infinity";
+    if (fv === -Infinity) return "-Infinity";
+    return pyFloatRepr(fv);
+  }
+  if (typeof value === "number" || typeof value === "bigint")
+    return String(value);
+  if (typeof value === "string") return pyJsonEscape(value);
+  if (Array.isArray(value)) {
+    if (!value.length) return "[]";
+    return "[\n" + value.map(function (item) {
+      return pad2 + pyJson(item, ind + 2);
+    }).join(",\n") + "\n" + pad + "]";
+  }
+  var keys = value instanceof Map ? Array.from(value.keys())
+                                  : Object.keys(value);
+  if (!keys.length) return "{}";
+  return "{\n" + keys.map(function (k) {
+    var v = value instanceof Map ? value.get(k) : value[k];
+    return pad2 + pyJsonEscape(k) + ": " + pyJson(v, ind + 2);
+  }).join(",\n") + "\n" + pad + "}";
+}
+
+// Datetimes keep their wall clock parts (what strftime and
+// .date() see) plus epochUs, the instant in microseconds,
+// so timezone offsets compare the way Python compares them.
+function daysFromCivil(y, m, d) {
+  var yy = m <= 2 ? y - 1 : y;
+  var era = Math.floor(yy / 400);
+  var yoe = yy - era * 400;
+  var mp = m > 2 ? m - 3 : m + 9;
+  var doy = Math.floor((153 * mp + 2) / 5) + d - 1;
+  var doe = yoe * 365 + Math.floor(yoe / 4) -
+    Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+function civilFromDays(z) {
+  var zz = z + 719468;
+  var era = Math.floor(zz / 146097);
+  var doe = zz - era * 146097;
+  var yoe = Math.floor((doe - Math.floor(doe / 1460) +
+    Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+  var y = yoe + era * 400;
+  var doy = doe - (365 * yoe + Math.floor(yoe / 4) -
+    Math.floor(yoe / 100));
+  var mp = Math.floor((5 * doy + 2) / 153);
+  var d = doy - Math.floor((153 * mp + 2) / 5) + 1;
+  var m = mp < 10 ? mp + 3 : mp - 9;
+  return [m <= 2 ? y + 1 : y, m, d];
+}
+function makeDateTime(y, mo, d, h, mi, s, us, offsetUs) {
+  h = h || 0; mi = mi || 0; s = s || 0; us = us || 0;
+  offsetUs = offsetUs || 0;
+  if (y < 1 || y > 9999 || mo < 1 || mo > 12 || d < 1)
+    return null;
+  var leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  var dim = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30,
+             31, 30, 31];
+  if (d > dim[mo - 1]) return null;
+  if (h > 23 || mi > 59 || s > 59 || us > 999999) return null;
+  var days = daysFromCivil(y, mo, d);
+  return { y: y, mo: mo, d: d, h: h, mi: mi, s: s, us: us,
+           days: days,
+           epochUs: (BigInt(days * 86400 + h * 3600 +
+                     mi * 60 + s) * 1000000n +
+                     BigInt(us)) - BigInt(offsetUs) };
+}
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+function padYear(y) {
+  var t = String(y);
+  while (t.length < 4) t = "0" + t;
+  return t;
+}
+function isoDay(dt) {
+  return padYear(dt.y) + "-" + pad2(dt.mo) + "-" + pad2(dt.d);
+}
+function fmtDayTime(dt) {
+  return isoDay(dt) + " " + pad2(dt.h) + ":" + pad2(dt.mi);
+}
+function diffDays(a, b) {
+  // Python timedelta.days floors toward negative infinity.
+  var diff = a.epochUs - b.epochUs;
+  var q = diff / 86400000000n;
+  if (diff % 86400000000n !== 0n && diff < 0n) q -= 1n;
+  return Number(q);
+}
+function isoCalendarDays(days) {
+  var dow = ((days + 3) % 7 + 7) % 7 + 1;
+  var thursday = days + (4 - dow);
+  var isoYear = civilFromDays(thursday)[0];
+  var jan1 = daysFromCivil(isoYear, 1, 1);
+  var week = Math.floor((thursday - jan1) / 7) + 1;
+  return [isoYear, week];
+}
+
+var MONTHS_SHORT = ["jan", "feb", "mar", "apr", "may", "jun",
+                    "jul", "aug", "sep", "oct", "nov", "dec"];
+var MONTHS_LONG = ["january", "february", "march", "april",
+                   "may", "june", "july", "august",
+                   "september", "october", "november",
+                   "december"];
+var TIMESTAMP_FORMATS = [
+  "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M",
+  "%Y-%m-%d", "%d/%b/%y %I:%M %p", "%d/%b/%Y %I:%M %p",
+  "%d/%b/%y %H:%M", "%d/%b/%Y %H:%M", "%d/%b/%y", "%d/%b/%Y",
+  "%d %b %Y %H:%M", "%d %b %Y", "%b %d %Y %I:%M %p",
+  "%b %d %Y %H:%M", "%b %d %Y", "%B %d %Y %I:%M %p",
+  "%B %d %Y", "%d %B %Y", "%Y/%m/%d %H:%M", "%Y/%m/%d",
+  "%d/%m/%Y %H:%M", "%m/%d/%Y %H:%M", "%d/%m/%Y", "%m/%d/%Y",
+  "%d-%m-%Y", "%m-%d-%Y"
+];
+
+function parseIsoTime(rest) {
+  // Time part after the date separator, with an optional
+  // timezone offset. Returns null when it does not parse.
+  var m = /^(\d{2})(?::(\d{2})(?::(\d{2}))?|(\d{2})(\d{2})?)?(?:[.,](\d+))?(.*)$/
+    .exec(rest);
+  if (!m) return null;
+  var h = parseInt(m[1], 10);
+  var mi = m[2] !== undefined ? parseInt(m[2], 10)
+         : (m[4] !== undefined ? parseInt(m[4], 10) : 0);
+  var hasMinute = m[2] !== undefined || m[4] !== undefined;
+  var s = m[3] !== undefined ? parseInt(m[3], 10)
+        : (m[5] !== undefined ? parseInt(m[5], 10) : 0);
+  var hasSecond = m[3] !== undefined || m[5] !== undefined;
+  var us = 0;
+  if (m[6] !== undefined) {
+    var frac = m[6];
+    if (hasSecond) {
+      us = parseInt((frac + "000000").slice(0, 6), 10);
+    } else {
+      var unitUs = hasMinute ? 60000000 : 3600000000;
+      var extra = Math.floor(
+        parseInt(frac.slice(0, 9), 10) * unitUs /
+        Math.pow(10, Math.min(frac.length, 9)));
+      if (hasMinute) { s = Math.floor(extra / 1000000); us = extra % 1000000; }
+      else {
+        mi = Math.floor(extra / 60000000);
+        var rem = extra % 60000000;
+        s = Math.floor(rem / 1000000); us = rem % 1000000;
+      }
+    }
+  }
+  var tz = m[7];
+  var offsetUs = 0;
+  if (tz !== "") {
+    var tm = /^([+-])(\d{2})(?::(\d{2})(?::(\d{2})(?:[.,](\d+))?)?|(\d{2})(\d{2})?)?$/
+      .exec(tz);
+    if (!tm) return null;
+    var oh = parseInt(tm[2], 10);
+    var om = tm[3] !== undefined ? parseInt(tm[3], 10)
+           : (tm[6] !== undefined ? parseInt(tm[6], 10) : 0);
+    var os = tm[4] !== undefined ? parseInt(tm[4], 10)
+           : (tm[7] !== undefined ? parseInt(tm[7], 10) : 0);
+    var ous = tm[5] !== undefined
+      ? parseInt((tm[5] + "000000").slice(0, 6), 10) : 0;
+    var totalUs = ((oh * 3600 + om * 60 + os) * 1000000) + ous;
+    if (totalUs >= 86400000000) return null;
+    offsetUs = tm[1] === "-" ? -totalUs : totalUs;
+  }
+  return [h, mi, s, us, offsetUs];
+}
+
+function parseIsoDatetime(text) {
+  var m = /^(\d{4})-?W(\d{2})-?(\d)([\s\S]*)$/.exec(text);
+  if (m) {
+    var wy = parseInt(m[1], 10), week = parseInt(m[2], 10);
+    var wdow = parseInt(m[3], 10);
+    if (week < 1 || week > 53 || wdow < 1 || wdow > 7)
+      return null;
+    var jan4 = daysFromCivil(wy, 1, 4);
+    var jan4Dow = ((jan4 + 3) % 7 + 7) % 7;
+    var days = jan4 - jan4Dow + (week - 1) * 7 + (wdow - 1);
+    var cal = isoCalendarDays(days);
+    if (cal[0] !== wy || cal[1] !== week) return null;
+    var ymd = civilFromDays(days);
+    return finishIso(ymd[0], ymd[1], ymd[2], m[4]);
+  }
+  m = /^(\d{4})(?:-(\d{2})-(\d{2})|(\d{2})(\d{2}))([\s\S]*)$/
+    .exec(text);
+  if (!m) return null;
+  var y = parseInt(m[1], 10);
+  var mo = parseInt(m[2] !== undefined ? m[2] : m[4], 10);
+  var d = parseInt(m[3] !== undefined ? m[3] : m[5], 10);
+  return finishIso(y, mo, d, m[6]);
+}
+function finishIso(y, mo, d, rest) {
+  if (rest === "") return makeDateTime(y, mo, d, 0, 0, 0, 0, 0);
+  // Python fromisoformat accepts any single separator
+  // character between the date and the time.
+  var time = parseIsoTime(rest.slice(1));
+  if (time === null) return null;
+  return makeDateTime(y, mo, d, time[0], time[1], time[2],
+                      time[3], time[4]);
+}
+
+function strptimePattern(fmt) {
+  var pattern = "^", fields = [];
+  for (var i = 0; i < fmt.length; i++) {
+    var ch = fmt[i];
+    if (ch === "%" && i + 1 < fmt.length) {
+      var code = fmt[++i];
+      fields.push(code);
+      if (code === "Y") pattern += "(\\d{4})";
+      else if (code === "y") pattern += "(\\d{1,2})";
+      else if (code === "b") pattern += "(" + MONTHS_SHORT.join("|") + ")";
+      else if (code === "B") pattern += "(" + MONTHS_LONG.join("|") + ")";
+      else if (code === "p") pattern += "(am|pm)";
+      else pattern += "(\\d{1,2})";
+    } else if (ch === " ") {
+      pattern += "[" + PY_WS_CLASS + "]+";
+    } else {
+      pattern += ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+  }
+  return [new RegExp(pattern + "$", "i"), fields];
+}
+var STRPTIME_PATTERNS = TIMESTAMP_FORMATS.map(strptimePattern);
+
+function tryStrptime(text) {
+  for (var i = 0; i < STRPTIME_PATTERNS.length; i++) {
+    var m = STRPTIME_PATTERNS[i][0].exec(text);
+    if (!m) continue;
+    var fields = STRPTIME_PATTERNS[i][1];
+    var y = 1900, mo = 1, d = 1, h = 0, mi = 0, s = 0;
+    var hour12 = null, ampm = null, valid = true;
+    for (var j = 0; j < fields.length; j++) {
+      var value = m[j + 1], code = fields[j];
+      if (code === "Y") y = parseInt(value, 10);
+      else if (code === "y") {
+        var yy = parseInt(value, 10);
+        y = yy <= 68 ? 2000 + yy : 1900 + yy;
+      } else if (code === "m") mo = parseInt(value, 10);
+      else if (code === "d") d = parseInt(value, 10);
+      else if (code === "b")
+        mo = MONTHS_SHORT.indexOf(value.toLowerCase()) + 1;
+      else if (code === "B")
+        mo = MONTHS_LONG.indexOf(value.toLowerCase()) + 1;
+      else if (code === "H") h = parseInt(value, 10);
+      else if (code === "I") hour12 = parseInt(value, 10);
+      else if (code === "M") mi = parseInt(value, 10);
+      else if (code === "S") s = parseInt(value, 10);
+      else if (code === "p") ampm = value.toLowerCase();
+    }
+    if (hour12 !== null) {
+      if (hour12 < 1 || hour12 > 12) valid = false;
+      else if (ampm === "pm") h = hour12 === 12 ? 12 : hour12 + 12;
+      else h = hour12 === 12 ? 0 : hour12;
+    }
+    if (!valid) continue;
+    var parsed = makeDateTime(y, mo, d, h, mi, s, 0, 0);
+    if (parsed !== null) return parsed;
+  }
+  return null;
+}
+
+function parseTimestamp(text) {
+  if (text === null || text === undefined) return null;
+  text = pyStrip(text);
+  if (!text) return null;
+  var candidate = pySplitWs(text.replace(/,/g, " ")).join(" ");
+  var isoCandidate = text;
+  if (/[Zz]$/.test(isoCandidate))
+    isoCandidate = isoCandidate.slice(0, -1) + "+00:00";
+  var parsed = parseIsoDatetime(isoCandidate);
+  if (parsed !== null) return parsed;
+  return tryStrptime(candidate);
+}
+
+var VERSION = "1.0.0";
+var DEFAULT_MIN_SECONDS = 10;
+var DEFAULT_MAX_EXAMPLES = 5;
+var MOSTLY_BLANK_SHARE = 0.3;
+var REQUIRED_FILL_SHARE = 0.8;
+var HIDDEN_GAP_SHARE = 0.3;
+var BURST_MIN_SUBMITS = 5;
+var BURST_WINDOW_SECONDS = 60;
+var OUTLIER_MIN_MEDIAN_SECONDS = 60;
+var LONG_DURATION_MIN_SECONDS = 3600;
+
+var EMAIL_PATTERN = new RegExp(
+  "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@" +
+  "[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?" +
+  "(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$");
+
+var DISPOSABLE_DOMAINS = new Set([
+  "10minutemail.com", "burnermail.io",
+  "dispostable.com", "emailondeck.com",
+  "fakeinbox.com", "getnada.com",
+  "guerrillamail.com", "guerrillamail.net",
+  "maildrop.cc", "mailinator.com", "mintemail.com",
+  "mohmal.com", "sharklasers.com", "temp-mail.org",
+  "tempinbox.com", "tempmail.com", "throwaway.email",
+  "trashmail.com", "yopmail.com"
+]);
+
+var ROLE_LOCAL_PARTS = new Set([
+  "admin", "administrator", "billing", "contact",
+  "enquiries", "hello", "help", "info", "inquiries",
+  "marketing", "no-reply", "noreply", "office",
+  "postmaster", "sales", "support", "team",
+  "webmaster"
+]);
+
+var TYPO_DOMAINS = {
+  "gmial.com": "gmail.com",
+  "gmal.com": "gmail.com",
+  "gmaill.com": "gmail.com",
+  "gmail.co": "gmail.com",
+  "gmail.con": "gmail.com",
+  "gnail.com": "gmail.com",
+  "hotmial.com": "hotmail.com",
+  "hotmail.co": "hotmail.com",
+  "hotmal.com": "hotmail.com",
+  "icloud.co": "icloud.com",
+  "outlok.com": "outlook.com",
+  "outlook.co": "outlook.com",
+  "protonmail.co": "protonmail.com",
+  "yaho.com": "yahoo.com",
+  "yahooo.com": "yahoo.com"
+};
+
+var FAKE_LOCAL_PARTS = new Set([
+  "abc123", "asdf", "dummy", "fake", "foo", "qwerty",
+  "sample", "test", "testing", "xxx"
+]);
+var FAKE_DOMAIN_LABELS = new Set([
+  "dummy", "example", "fake", "sample", "test",
+  "testing"
+]);
+
+var HIDDEN_FIELD_NAMES = new Set([
+  "fbclid", "gclid", "msclkid", "ref", "referrer",
+  "utm_campaign", "utm_content", "utm_medium",
+  "utm_source", "utm_term"
+]);
+
+var RATING_HEADER_WORDS = [
+  "how likely", "how satisfied", "nps", "opinion",
+  "rate ", "rating", "recommend", "satisfaction",
+  "scale"
+];
+var NON_RATING_HEADER_WORDS = [
+  "age", "count", "how many", "number of", "year"
+];
+
+var TEST_ANSWER_WORDS = new Set([
+  "asdf", "dummy", "fake", "lorem ipsum", "sample",
+  "test", "testing"
+]);
+
+var FIELD_HEADERS = [
+  ["token", ["#", "response id", "response token",
+             "token"]],
+  ["start", ["start date utc", "start date",
+             "started at", "start time", "date started",
+             "start"]],
+  ["submit", ["submit date utc", "submit date",
+              "submitted at", "submission date",
+              "date submitted", "completed at",
+              "submit time", "submit"]],
+  ["network", ["network id", "network"]],
+  ["response_type", ["response type", "type"]],
+  ["ending", ["ending", "ending screen"]]
+];
+
+var DATE_FIELDS = [
+  ["start", "Start Date"],
+  ["submit", "Submit Date"]
+];
+
+function fmtDayTimeSec(dt) {
+  return isoDay(dt) + " " + pad2(dt.h) + ":" +
+    pad2(dt.mi) + ":" + pad2(dt.s);
+}
+
+// Python float(): underscores only between digits, inf and
+// nan words, and non-ASCII decimal digits are accepted.
+var DIGIT_BLOCK_STARTS = [
+  0x0030, 0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6,
+  0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6,
+  0x0D66, 0x0DE6, 0x0E50, 0x0ED0, 0x0F20, 0x1040,
+  0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80,
+  0x1A90, 0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620,
+  0xA8D0, 0xA900, 0xA9D0, 0xA9F0, 0xAA50, 0xABF0,
+  0xFF10, 0x104A0, 0x10D30, 0x11066, 0x110F0,
+  0x11136, 0x111D0, 0x112F0, 0x11450, 0x114D0,
+  0x11650, 0x116C0, 0x11730, 0x118E0, 0x11950,
+  0x11C50, 0x11D50, 0x11DA0, 0x11F50, 0x16A60,
+  0x16AC0, 0x16B50, 0x1D7CE, 0x1D7D8, 0x1D7E2,
+  0x1D7EC, 0x1D7F6, 0x1E140, 0x1E2F0
+];
+function asciiDigits(text) {
+  var out = "";
+  for (const ch of text) {
+    var cp = ch.codePointAt(0), mapped = null;
+    for (var i = 0; i < DIGIT_BLOCK_STARTS.length; i++) {
+      var start = DIGIT_BLOCK_STARTS[i];
+      if (cp >= start && cp <= start + 9) {
+        mapped = String(cp - start);
+        break;
+      }
+    }
+    out += mapped === null ? ch : mapped;
+  }
+  return out;
+}
+function pyFloat(text) {
+  if (text === null || text === undefined) return null;
+  var value = asciiDigits(pyStrip(text));
+  var m = /^([+-]?)(inf(?:inity)?|nan)$/i.exec(value);
+  if (m) {
+    if (/nan/i.test(m[2])) return NaN;
+    return m[1] === "-" ? -Infinity : Infinity;
+  }
+  var digitPart = "\\d(?:_?\\d)*";
+  var pattern = new RegExp(
+    "^[+-]?(?:(?:" + digitPart + ")?\\.(?:" + digitPart +
+    ")|(?:" + digitPart + ")\\.?)(?:[eE][+-]?(?:" +
+    digitPart + "))?$");
+  if (!pattern.test(value)) return null;
+  return Number(value.replace(/_/g, ""));
+}
+function pyRound(value) {
+  // Python round() on a float: half to even.
+  var floor = Math.floor(value);
+  var diff = value - floor;
+  if (diff > 0.5) return floor + 1;
+  if (diff < 0.5) return floor;
+  return floor % 2 === 0 ? floor : floor + 1;
+}
+function medianOf(values) {
+  var sorted = values.slice().sort(function (a, b) {
+    return a - b;
+  });
+  var mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2) return sorted[mid];
+  return (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function normalizeHeader(name) {
+  var cleaned = pyStrip(name).toLowerCase()
+    .replace(/^\ufeff+/, "");
+  cleaned = cleaned.replace(/[_\-()\/:.?]/g, " ");
+  return pySplitWs(cleaned).join(" ");
+}
+
+function emailIsValid(text) {
+  if (text === null || text === undefined) return false;
+  var value = pyStrip(text);
+  if (!EMAIL_PATTERN.test(value)) return false;
+  var at = value.indexOf("@");
+  var local = value.slice(0, at);
+  var domain = value.slice(at + 1);
+  if (local.startsWith(".") || local.endsWith("."))
+    return false;
+  if (value.indexOf("..") >= 0) return false;
+  var topLabel = domain.slice(domain.lastIndexOf(".") + 1);
+  return cpLen(topLabel) >= 2 &&
+    /^[A-Za-z]+$/.test(topLabel);
+}
+
+function normalizeEmail(text) {
+  if (text === null || text === undefined) return "";
+  var value = pyStrip(text).toLowerCase();
+  var at = value.indexOf("@");
+  if (at < 0) return value;
+  var local = value.slice(0, at).split("+")[0];
+  return local + "@" + value.slice(at + 1);
+}
+
+function classifyEmail(text) {
+  var problems = [];
+  if (!emailIsValid(text)) return problems;
+  var stripped = pyStrip(text);
+  var value = stripped.toLowerCase();
+  var at = value.indexOf("@");
+  var local = value.slice(0, at);
+  var domain = value.slice(at + 1);
+  var bareLocal = local.split("+")[0];
+  if (DISPOSABLE_DOMAINS.has(domain)) {
+    problems.push(["disposable-email",
+      "email " + pyRepr(stripped) + " is at a disposable " +
+      "domain, so the address will stop working and the " +
+      "response cannot be followed up"]);
+  }
+  if (ROLE_LOCAL_PARTS.has(bareLocal)) {
+    problems.push(["role-email",
+      "email " + pyRepr(stripped) + " is a role address, " +
+      "not a person, so the response is probably a test " +
+      "or a shared inbox rather than a respondent"]);
+  }
+  if (Object.prototype.hasOwnProperty.call(
+        TYPO_DOMAINS, domain)) {
+    problems.push(["typo-domain-email",
+      "email " + pyRepr(stripped) + " looks like a typo " +
+      "for " + TYPO_DOMAINS[domain] + ", so mail to it " +
+      "will bounce"]);
+  }
+  var domainLabel = domain.split(".")[0];
+  if (FAKE_LOCAL_PARTS.has(bareLocal) ||
+      FAKE_DOMAIN_LABELS.has(domainLabel) ||
+      (cpLen(bareLocal) === 1 &&
+       cpLen(domainLabel) === 1)) {
+    problems.push(["fake-email",
+      "email " + pyRepr(stripped) + " looks made up, so " +
+      "the response is probably a test or a form filler " +
+      "beating a required field"]);
+  }
+  return problems;
+}
+
+function isHiddenField(header) {
+  var raw = pyStrip(header).toLowerCase();
+  if (HIDDEN_FIELD_NAMES.has(raw)) return true;
+  var prefixes = ["utm_", "utm ", "hidden_", "hidden ",
+                  "hf_"];
+  for (var i = 0; i < prefixes.length; i++)
+    if (raw.startsWith(prefixes[i])) return true;
+  return normalizeHeader(header).startsWith("hidden ");
+}
+
+function isScoreColumn(header) {
+  var normalized = normalizeHeader(header);
+  return normalized === "score" ||
+    normalized.startsWith("score ") ||
+    normalized.endsWith(" score");
+}
+
+function parseScore(text) {
+  if (text === null || text === undefined) return null;
+  var value = pyStrip(text).replace(/%+$/, "");
+  value = pyStrip(value);
+  if (!value) return null;
+  return pyFloat(value.replace(/,/g, ""));
+}
+
+function classifyResponseType(text) {
+  if (text === null || text === undefined)
+    return "unknown";
+  var cleaned = pyStrip(text).toLowerCase();
+  if (cleaned.indexOf("partial") >= 0 ||
+      cleaned.indexOf("incomplete") >= 0)
+    return "partial";
+  if (cleaned.indexOf("complete") >= 0)
+    return "completed";
+  return "unknown";
+}
+
+function gibberishReason(text) {
+  if (text === null || text === undefined) return null;
+  var value = pyStrip(text);
+  var lowered = value.toLowerCase();
+  if (cpLen(value) < 4) return null;
+  var squashed = lowered.split(" ").join("");
+  var mashes = ["asdf", "qwerty", "zxcv", "hjkl"];
+  for (var i = 0; i < mashes.length; i++)
+    if (squashed.indexOf(mashes[i]) >= 0)
+      return "keyboard mashing";
+  if (/([^\n])\1{4,}/u.test(lowered))
+    return "one character repeated";
+  var words = lowered.match(/[a-z]+/g) || [];
+  for (var j = 0; j < words.length; j++) {
+    var word = words[j];
+    if (word.length >= 7 && !/[aeiou]/.test(word))
+      return "a long word with no vowels";
+  }
+  if (words.length >= 3 &&
+      words.every(function (w) { return w === words[0]; }))
+    return "the same word repeated";
+  return null;
+}
+
+var ALPHA_RE = /\p{L}/u;
+var UPPER_RE = /[\p{Lu}\p{Lt}]/u;
+function isAllCaps(text) {
+  if (text === null || text === undefined) return false;
+  var letters = Array.from(text).filter(function (ch) {
+    return ALPHA_RE.test(ch);
+  });
+  if (letters.length < 12) return false;
+  var upper = letters.filter(function (ch) {
+    return UPPER_RE.test(ch);
+  }).length;
+  return upper / letters.length >= 0.9;
+}
+
+function isTestAnswer(text) {
+  if (text === null || text === undefined) return false;
+  var cleaned = pySplitWs(pyStrip(text).toLowerCase())
+    .join(" ");
+  return TEST_ANSWER_WORDS.has(cleaned) ||
+    cleaned.startsWith("lorem ipsum");
+}
+
+function defaultOpts() {
+  return {
+    min_seconds: DEFAULT_MIN_SECONDS,
+    max_examples: DEFAULT_MAX_EXAMPLES,
+    verbose: false
+  };
+}
+
+// Python csv.reader with newline='': a bare CR, a CRLF and
+// an LF all end a record outside quotes, a blank line is an
+// empty row, and a field past the 131072 character limit is
+// fatal.
+function parseCsvRows(text) {
+  var rows = [], pos = 0;
+  while (pos < text.length) {
+    var record = parseNextRecord(text, pos);
+    rows.push(record.cells);
+    pos = record.nextPos;
+  }
+  return rows;
+}
+function parseNextRecord(text, pos) {
+  var row = [], field = "", fieldCp = 0;
+  var state = 0, touched = false;
+  function append(ch) {
+    field += ch;
+    var code = ch.charCodeAt(0);
+    if (code < 0xDC00 || code > 0xDFFF) fieldCp++;
+    if (fieldCp > 131072)
+      throw UsageError("<text> is not a readable CSV file: " +
+        "field larger than field limit (131072)");
+  }
+  function endField() { row.push(field); field = ""; fieldCp = 0; }
+  function finish(nextPos) {
+    if (!touched && row.length === 0 && field === "")
+      return { cells: [], nextPos: nextPos };
+    endField();
+    return { cells: row, nextPos: nextPos };
+  }
+  for (var i = pos; i < text.length; i++) {
+    var ch = text[i];
+    if (state === 2) {
+      if (ch === '"') state = 3; else append(ch);
+      continue;
+    }
+    if (state === 3) {
+      if (ch === '"') { append('"'); state = 2; continue; }
+      state = 1;
+    }
+    if (ch === ",") {
+      endField(); state = 0; touched = true; continue;
+    }
+    if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && i + 1 < text.length &&
+          text[i + 1] === "\n")
+        return finish(i + 2);
+      return finish(i + 1);
+    }
+    if (state === 0 && ch === '"') {
+      state = 2; touched = true; continue;
+    }
+    append(ch); state = 1; touched = true;
+  }
+  return finish(text.length);
+}
+
+
+function classifyColumns(header, rows) {
+  var normalized = header.map(normalizeHeader);
+  var meta = {};
+  var claimed = new Set();
+  FIELD_HEADERS.forEach(function (pair) {
+    var field = pair[0], spellings = pair[1];
+    for (var s = 0; s < spellings.length; s++) {
+      for (var index = 0; index < normalized.length;
+           index++) {
+        if (normalized[index] === spellings[s] &&
+            !claimed.has(index)) {
+          meta[field] = index;
+          claimed.add(index);
+          break;
+        }
+      }
+      if (meta[field] !== undefined) break;
+    }
+  });
+  var hidden = [], score = [], answers = [];
+  header.forEach(function (name, index) {
+    if (claimed.has(index)) return;
+    if (isHiddenField(name)) hidden.push(index);
+    else if (isScoreColumn(name)) score.push(index);
+    else answers.push(index);
+  });
+
+  function values(index) {
+    var out = [];
+    rows.forEach(function (row) {
+      var value = pyStrip(row[index]);
+      if (value) out.push(value);
+    });
+    return out;
+  }
+
+  var emailColumns = [];
+  answers.forEach(function (index) {
+    if (normalized[index].indexOf("email") >= 0 ||
+        normalized[index].indexOf("e mail") >= 0) {
+      emailColumns.push(index);
+      return;
+    }
+    var filled = values(index);
+    if (filled.length >= 2) {
+      var shaped = filled.filter(function (value) {
+        return value.indexOf("@") >= 0;
+      }).length;
+      if (shaped / filled.length >= 0.5)
+        emailColumns.push(index);
+    }
+  });
+
+  var groups = new Map();
+  answers.forEach(function (index) {
+    var at = header[index].indexOf(" - ");
+    if (at >= 0) {
+      var prefix = pyStrip(header[index].slice(0, at))
+        .toLowerCase();
+      if (!groups.has(prefix)) groups.set(prefix, []);
+      groups.get(prefix).push(index);
+    }
+  });
+  var multiGroups = [];
+  var multiColumnsSet = new Set();
+  var sortedGroups = Array.from(groups.entries()).sort(
+    function (a, b) { return cmpPyStr(a[0], b[0]); });
+  sortedGroups.forEach(function (entry) {
+    var prefix = entry[0], indexes = entry[1];
+    if (indexes.length < 2) return;
+    var cells = [];
+    rows.forEach(function (row) {
+      indexes.forEach(function (index) {
+        var value = pyStrip(row[index]);
+        if (value) cells.push(value);
+      });
+    });
+    if (!cells.length) return;
+    var binary = cells.filter(function (value) {
+      return value === "0" || value === "1";
+    }).length;
+    if (binary / cells.length >= 0.8) {
+      multiGroups.push([prefix, indexes]);
+      indexes.forEach(function (index) {
+        multiColumnsSet.add(index);
+      });
+    }
+  });
+
+  var ratingColumns = [];
+  answers.forEach(function (index) {
+    if (emailColumns.indexOf(index) >= 0 ||
+        multiColumnsSet.has(index))
+      return;
+    var lowered = pyStrip(header[index]).toLowerCase();
+    var hinted = RATING_HEADER_WORDS.some(function (word) {
+      return lowered.indexOf(word) >= 0;
+    });
+    var nonRating = NON_RATING_HEADER_WORDS.some(
+      function (word) {
+        return lowered.indexOf(word) >= 0;
+      });
+    if (nonRating && !hinted) return;
+    var filled = values(index);
+    var numbers = [];
+    for (var i = 0; i < filled.length; i++) {
+      var number = pyFloat(filled[i]);
+      if (number === null) { numbers = null; break; }
+      numbers.push(number);
+    }
+    if (numbers === null || !numbers.length) return;
+    var whole = numbers.every(function (number) {
+      return Number.isInteger(number);
+    });
+    var small = numbers.every(function (number) {
+      return number >= 0 && number <= 10;
+    });
+    var binaryOnly = numbers.every(function (number) {
+      return number === 0 || number === 1;
+    });
+    if (whole && small && (hinted || !binaryOnly) &&
+        numbers.length >= 3)
+      ratingColumns.push(index);
+  });
+
+  var fill = header.map(function (name, index) {
+    var filled = rows.filter(function (row) {
+      return pyStrip(row[index]) !== "";
+    }).length;
+    return [filled, rows.length];
+  });
+  return {
+    header: header,
+    meta: meta,
+    hidden_columns: hidden,
+    score_columns: score,
+    answer_columns: answers,
+    email_columns: emailColumns,
+    rating_columns: ratingColumns,
+    multi_groups: multiGroups,
+    multi_columns: Array.from(multiColumnsSet).sort(
+      function (a, b) { return a - b; }),
+    fill: fill
+  };
+}
+
+function parseCsvText(text, asOf) {
+  var findings = [];
+  var rawText = text === undefined || text === null
+    ? "" : String(text);
+  // The CLI opens files as utf-8-sig, which drops one
+  // leading byte order mark.
+  if (rawText.startsWith("\ufeff"))
+    rawText = rawText.slice(1);
+  var rows = parseCsvRows(rawText);
+  if (!rows.length)
+    throw UsageError(
+      "<text> is empty, no header row found");
+  var header = rows[0].map(function (name) {
+    return pyStrip(name);
+  });
+  var normalized = header.map(normalizeHeader);
+  var spellingsByField = {};
+  FIELD_HEADERS.forEach(function (pair) {
+    spellingsByField[pair[0]] = pair[1];
+  });
+  var present = {};
+  FIELD_HEADERS.forEach(function (pair) {
+    present[pair[0]] = normalized.some(function (name) {
+      return pair[1].indexOf(name) >= 0;
+    });
+  });
+  if (!present.start && !present.submit &&
+      !present.network) {
+    throw UsageError(
+      "<text> has no Start Date column (aliases tried: " +
+      spellingsByField.start.join(", ") +
+      "), no Submit Date column (aliases tried: " +
+      spellingsByField.submit.join(", ") +
+      ") and no Network ID column (aliases tried: " +
+      spellingsByField.network.join(", ") +
+      "), so it does not look like a Typeform " +
+      "responses export (header is: " +
+      header.join(", ") + ")");
+  }
+  var missingLabels = {
+    start: ["missing-start-column", "Start Date"],
+    submit: ["missing-submit-column", "Submit Date"],
+    network: ["missing-network-column", "Network ID"]
+  };
+  ["start", "submit", "network"].forEach(function (field) {
+    if (!present[field]) {
+      findings.push({
+        response: "file",
+        code: missingLabels[field][0],
+        severity: "warning",
+        message: "the export has no " +
+          missingLabels[field][1] +
+          " column (aliases tried: " +
+          spellingsByField[field].join(", ") +
+          "), so the checks that need it are switched " +
+          "off for this file",
+        line: null
+      });
+    }
+  });
+
+  var rawRows = [];
+  for (var r = 1; r < rows.length; r++) {
+    var lineNumber = r + 1, row = rows[r];
+    if (!row.length || row.every(function (value) {
+          return !pyStrip(value);
+        }))
+      continue;
+    if (row.length !== header.length) {
+      findings.push({
+        response: "row " + lineNumber,
+        code: "malformed-row",
+        severity: "error",
+        message: "row has " + row.length +
+          " fields but the header has " + header.length +
+          ", so the row was skipped",
+        line: lineNumber
+      });
+      continue;
+    }
+    rawRows.push([lineNumber, row]);
+  }
+
+  var meta = classifyColumns(header, rawRows.map(
+    function (entry) { return entry[1]; }));
+  var columns = meta.meta;
+
+  function cell(row, field) {
+    var index = columns[field];
+    if (index === undefined) return "";
+    return pyStrip(row[index]);
+  }
+  function columnMap(row, indexes) {
+    var map = new Map();
+    indexes.forEach(function (index) {
+      map.set(header[index], pyStrip(row[index]));
+    });
+    return map;
+  }
+
+  var responses = [];
+  var seenTokens = new Set();
+  rawRows.forEach(function (entry) {
+    var line = entry[0], row = entry[1];
+    var token = cell(row, "token");
+    var responseId = token || "row " + line;
+    if (columns.token !== undefined && !token) {
+      findings.push({
+        response: responseId,
+        code: "missing-response-id",
+        severity: "warning",
+        message: "row has no response token, so the " +
+          "response is reported by its row number",
+        line: line
+      });
+    } else if (token) {
+      if (seenTokens.has(token)) {
+        findings.push({
+          response: responseId,
+          code: "duplicate-response-id",
+          severity: "error",
+          message: "response token appears more than " +
+            "once in the export, so merged exports " +
+            "duplicated the response",
+          line: line
+        });
+      } else {
+        seenTokens.add(token);
+      }
+    }
+
+    var record = {
+      response: responseId,
+      token: token,
+      line: line,
+      network: cell(row, "network"),
+      response_type_raw: cell(row, "response_type"),
+      ending: cell(row, "ending"),
+      answers: columnMap(row, meta.answer_columns),
+      hidden: columnMap(row, meta.hidden_columns),
+      scores: columnMap(row, meta.score_columns),
+      start: null,
+      submit: null,
+      start_raw: cell(row, "start"),
+      submit_raw: cell(row, "submit"),
+      meta: meta
+    };
+    DATE_FIELDS.forEach(function (pair) {
+      var field = pair[0], label = pair[1];
+      if (columns[field] === undefined) return;
+      var raw = cell(row, field);
+      if (!raw) return;
+      var parsed = parseTimestamp(raw);
+      if (parsed === null) {
+        findings.push({
+          response: responseId,
+          code: "invalid-date",
+          severity: "error",
+          message: label + " " + pyRepr(raw) +
+            " is not a readable date",
+          line: line
+        });
+      } else {
+        record[field] = parsed;
+        if (parsed.days > asOf.days) {
+          findings.push({
+            response: responseId,
+            code: "future-date",
+            severity: "error",
+            message: label + " " + fmtDayTime(parsed) +
+              " is after the as-of date " + isoDay(asOf),
+            line: line
+          });
+        }
+      }
+    });
+    var duration = null;
+    if (record.start !== null && record.submit !== null) {
+      duration = Number(record.submit.epochUs -
+                        record.start.epochUs) / 1000000;
+    }
+    record.duration_seconds = duration;
+    var answered = 0;
+    record.answers.forEach(function (value) {
+      if (value) answered++;
+    });
+    record.answered = answered;
+    record.answer_total = record.answers.size;
+    record.type_class = classifyResponseType(
+      record.response_type_raw);
+    record.is_partial =
+      record.type_class === "partial" ||
+      (record.type_class === "unknown" &&
+       !record.submit_raw && !!record.start_raw);
+    responses.push(record);
+  });
+  return { responses: responses, findings: findings };
+}
+
+function answerOf(record, name) {
+  var value = record.answers.get(name);
+  return value === undefined ? "" : value;
+}
+
+function audit(responses, asOf, opts) {
+  var minSeconds = opts.min_seconds;
+  var findings = [];
+  if (!responses.length) return findings;
+  var meta = responses[0].meta;
+  var header = meta.header;
+  var columns = meta.meta;
+  var total = responses.length;
+
+  function add(record, code, severity, message) {
+    findings.push({
+      response: record.response, code: code,
+      severity: severity, message: message,
+      line: record.line
+    });
+  }
+  function fillShare(index) {
+    var entry = meta.fill[index];
+    return entry[1] ? entry[0] / entry[1] : 0;
+  }
+
+  var emailNames = meta.email_columns.map(
+    function (index) { return header[index]; });
+  var ratingNames = meta.rating_columns.map(
+    function (index) { return header[index]; });
+  var multiNames = new Set(meta.multi_columns.map(
+    function (index) { return header[index]; }));
+  var requiredNames = [];
+  meta.answer_columns.forEach(function (index) {
+    var name = header[index];
+    if (emailNames.indexOf(name) >= 0 ||
+        multiNames.has(name))
+      return;
+    if (meta.fill[index][0] >= 4 &&
+        fillShare(index) >= REQUIRED_FILL_SHARE)
+      requiredNames.push(name);
+  });
+  var emailRequired = emailNames.filter(function (name) {
+    var index = header.indexOf(name);
+    return meta.fill[index][0] >= 4 &&
+      fillShare(index) >= REQUIRED_FILL_SHARE;
+  });
+  var endingRequired = false;
+  if (columns.ending !== undefined) {
+    endingRequired =
+      meta.fill[columns.ending][0] >= 4 &&
+      fillShare(columns.ending) >= REQUIRED_FILL_SHARE;
+  }
+
+  var durations = responses
+    .map(function (record) {
+      return record.duration_seconds;
+    })
+    .filter(function (value) {
+      return value !== null && value >= 0;
+    })
+    .sort(function (a, b) { return a - b; });
+  var medianDuration = durations.length >= 5
+    ? medianOf(durations) : null;
+
+  responses.forEach(function (record) {
+    var start = record.start, submit = record.submit;
+    var duration = record.duration_seconds;
+    var answerTotal = record.answer_total;
+    var blankShare = 1.0;
+    if (answerTotal)
+      blankShare = 1.0 - record.answered / answerTotal;
+    var mostlyBlank = answerTotal >= 3 &&
+      blankShare >= 1.0 - MOSTLY_BLANK_SHARE;
+    var allBlank = answerTotal > 0 &&
+      record.answered === 0;
+
+    if (columns.network !== undefined && !record.network) {
+      add(record, "missing-network-id", "warning",
+        "response has no Network ID, so it cannot be " +
+        "checked against duplicate submissions from " +
+        "the same network");
+    }
+    if (columns.start !== undefined && !record.start_raw &&
+        record.submit_raw) {
+      add(record, "missing-start-date", "warning",
+        "response has a Submit Date but no Start Date, " +
+        "so its completion time cannot be judged");
+    }
+    if (record.type_class === "completed" &&
+        columns.submit !== undefined &&
+        !record.submit_raw) {
+      add(record, "completed-no-submit", "error",
+        "response is marked Completed but has no Submit " +
+        "Date, so completion reports and date reports " +
+        "disagree about it");
+    }
+    if (start !== null && submit !== null &&
+        submit.epochUs < start.epochUs) {
+      add(record, "submit-before-start", "error",
+        "Submit Date " + fmtDayTimeSec(submit) +
+        " is before the Start Date " +
+        fmtDayTimeSec(start) + ", so the response " +
+        "finished before it began");
+    }
+
+    if (duration !== null && duration >= 0 &&
+        duration < minSeconds) {
+      add(record, "speeder", "warning",
+        "response was submitted " + Math.trunc(duration) +
+        " seconds after it started, under the " +
+        minSeconds + " second minimum, faster than " +
+        "the questions can be read");
+    } else if (duration !== null && duration >= 0 &&
+               medianDuration !== null &&
+               medianDuration >=
+                 OUTLIER_MIN_MEDIAN_SECONDS) {
+      if (duration < medianDuration / 4) {
+        add(record, "fast-duration-outlier", "warning",
+          "response took " + Math.trunc(duration) +
+          " seconds against a file median of " +
+          Math.trunc(medianDuration) + " seconds, " +
+          "under a quarter of the typical time");
+      } else if (duration > Math.max(medianDuration * 8,
+                   LONG_DURATION_MIN_SECONDS)) {
+        add(record, "long-duration-outlier", "warning",
+          "response took " + Math.trunc(duration) +
+          " seconds against a file median of " +
+          Math.trunc(medianDuration) + " seconds, so " +
+          "the form was probably left open and the " +
+          "duration means nothing");
+      }
+    }
+
+    if (record.type_class === "partial") {
+      add(record, "partial-response", "warning",
+        "response is marked Partial, so it mixes into " +
+        "completion and conversion rates unless " +
+        "partials are filtered out");
+    } else if (record.is_partial) {
+      add(record, "partial-response", "warning",
+        "response started but never submitted, so it " +
+        "is a partial response mixing into the results");
+    }
+    if (allBlank) {
+      add(record, "blank-response", "error",
+        "response answers none of the " + answerTotal +
+        " answer columns, so it carries no information " +
+        "and only inflates the response count");
+    } else if (mostlyBlank) {
+      add(record, "mostly-blank-response", "warning",
+        "response answers only " + record.answered +
+        " of " + answerTotal + " answer columns, so " +
+        "most of it is blank");
+    }
+
+    if (!record.is_partial && !mostlyBlank && !allBlank) {
+      var missing = requiredNames.filter(function (name) {
+        return !answerOf(record, name);
+      });
+      if (missing.length) {
+        add(record, "missing-required-answer", "warning",
+          "response leaves " +
+          missing.map(pyRepr).join(", ") +
+          " blank, a question at least " +
+          Math.trunc(REQUIRED_FILL_SHARE * 100) +
+          "% of respondents answered, so the answer " +
+          "was probably required or skipped by a " +
+          "logic jump");
+      }
+      emailRequired.forEach(function (name) {
+        if (!answerOf(record, name)) {
+          add(record, "missing-email", "warning",
+            "response leaves " + pyRepr(name) +
+            " blank, an email question at least " +
+            Math.trunc(REQUIRED_FILL_SHARE * 100) +
+            "% of respondents answered, so this " +
+            "respondent cannot be contacted");
+        }
+      });
+      if (endingRequired && !record.ending) {
+        add(record, "missing-ending", "warning",
+          "completed response has no Ending, although " +
+          "at least " +
+          Math.trunc(REQUIRED_FILL_SHARE * 100) +
+          "% of responses carry one, so ending based " +
+          "reporting misses it");
+      }
+    }
+
+    emailNames.forEach(function (name) {
+      var value = answerOf(record, name);
+      if (!value) return;
+      if (!emailIsValid(value)) {
+        add(record, "invalid-email", "error",
+          "email " + pyRepr(value) + " in " +
+          pyRepr(name) + " does not look like an email " +
+          "address, so it cannot be mailed or matched " +
+          "to a customer");
+        return;
+      }
+      classifyEmail(value).forEach(function (problem) {
+        add(record, problem[0], "warning", problem[1]);
+      });
+    });
+
+    if (ratingNames.length >= 4) {
+      var ratings = ratingNames
+        .map(function (name) {
+          return answerOf(record, name);
+        })
+        .filter(function (value) { return value !== ""; });
+      if (ratings.length >= 4) {
+        var counts = new Map();
+        ratings.forEach(function (value) {
+          counts.set(value, (counts.get(value) || 0) + 1);
+        });
+        var topValue = null, topCount = 0;
+        counts.forEach(function (count, value) {
+          if (count > topCount) {
+            topValue = value;
+            topCount = count;
+          }
+        });
+        if (topCount === ratings.length ||
+            (ratings.length >= 5 &&
+             topCount / ratings.length >= 0.8)) {
+          add(record, "straight-lining", "warning",
+            "response gives " + pyRepr(topValue) +
+            " to " + topCount + " of " + ratings.length +
+            " rating questions, the straight lining " +
+            "pattern of someone clicking through " +
+            "without reading");
+        }
+      }
+    }
+
+    var gibberish = [], shouting = [], testAnswers = [];
+    record.answers.forEach(function (value, name) {
+      if (!value || emailNames.indexOf(name) >= 0 ||
+          ratingNames.indexOf(name) >= 0 ||
+          multiNames.has(name))
+        return;
+      if (pyFloat(value) !== null) return;
+      if (isTestAnswer(value)) {
+        testAnswers.push(name);
+        return;
+      }
+      var reason = gibberishReason(value);
+      if (reason)
+        gibberish.push(pyRepr(name) + " (" + reason + ")");
+      if (isAllCaps(value)) shouting.push(name);
+    });
+    if (testAnswers.length) {
+      add(record, "test-response", "warning",
+        "response answers " +
+        testAnswers.map(pyRepr).join(", ") +
+        " with a bare test word, so it is probably " +
+        "the form owner checking the form");
+    }
+    if (gibberish.length) {
+      add(record, "gibberish-text", "warning",
+        "text answer in " + gibberish.join(", ") +
+        " looks like gibberish, so the response was " +
+        "probably filled to beat a required field");
+    }
+    if (shouting.length) {
+      add(record, "all-caps-text", "warning",
+        "text answer in " +
+        shouting.map(pyRepr).join(", ") +
+        " is written in all caps, worth a look before " +
+        "it is quoted or mailed back");
+    }
+
+    meta.multi_groups.forEach(function (group) {
+      var prefix = group[0], indexes = group[1];
+      var names = indexes.map(function (index) {
+        return header[index];
+      });
+      var values = names.map(function (name) {
+        return answerOf(record, name);
+      });
+      var odd = values.filter(function (value) {
+        return value && value !== "0" && value !== "1";
+      });
+      if (odd.length) {
+        add(record, "invalid-choice-value", "warning",
+          "multi-select question " + pyRepr(prefix) +
+          " holds " + pyRepr(odd[0]) + " instead of 1 " +
+          "or 0, so choice counts for it will be wrong");
+      } else if (!record.is_partial && !mostlyBlank &&
+                 !allBlank &&
+                 !values.some(function (value) {
+                   return value === "1";
+                 })) {
+        var selectors = responses.filter(
+          function (other) {
+            return names.some(function (name) {
+              return answerOf(other, name) === "1";
+            });
+          }).length;
+        if (total && selectors / total >= 0.5) {
+          add(record, "no-choice-selected", "warning",
+            "response selects none of the choices for " +
+            pyRepr(prefix) + ", although at least half " +
+            "of respondents selected one");
+        }
+      }
+    });
+
+    record.scores.forEach(function (raw, name) {
+      if (!raw) return;
+      var score = parseScore(raw);
+      if (score === null) {
+        add(record, "score-not-numeric", "warning",
+          "score " + pyRepr(raw) + " in " + pyRepr(name) +
+          " is not a number, so score averages and " +
+          "pass rates will skip or choke on it");
+      } else if (score < 0) {
+        add(record, "score-out-of-range", "error",
+          "score " + raw + " in " + pyRepr(name) +
+          " is negative, outside any score range");
+      } else if (score > 100) {
+        add(record, "score-over-100", "warning",
+          "score " + raw + " in " + pyRepr(name) +
+          " is over 100, so either it is a points " +
+          "total rather than a percentage or the " +
+          "scoring logic double counted");
+      }
+      if (record.is_partial || allBlank) {
+        add(record, "score-on-partial", "warning",
+          "score " + pyRepr(raw) + " is recorded on a " +
+          "partial or blank response, so it should not " +
+          "count toward score reporting");
+      }
+    });
+  });
+
+  var firstByNetwork = new Map();
+  responses.forEach(function (record) {
+    if (!record.network) return;
+    var original = firstByNetwork.get(record.network);
+    if (original === undefined) {
+      firstByNetwork.set(record.network, record);
+    } else {
+      add(record, "duplicate-network-id", "warning",
+        "Network ID " + pyRepr(record.network) +
+        " already submitted as " + original.response +
+        ", so the same network sent more than one " +
+        "response");
+    }
+  });
+
+  var firstByEmail = new Map();
+  responses.forEach(function (record) {
+    for (var i = 0; i < emailNames.length; i++) {
+      var value = answerOf(record, emailNames[i]);
+      if (!value || !emailIsValid(value)) continue;
+      var key = normalizeEmail(value);
+      var original = firstByEmail.get(key);
+      if (original === undefined) {
+        firstByEmail.set(key, record);
+      } else if (original !== record) {
+        add(record, "duplicate-email", "warning",
+          "email " + pyRepr(value) +
+          " already submitted as " + original.response +
+          ", so the same respondent is counted twice");
+      }
+      break;
+    }
+  });
+
+  var firstByAnswers = new Map();
+  responses.forEach(function (record) {
+    if (record.answer_total < 3) return;
+    var answeredShare = record.answered /
+      record.answer_total;
+    if (answeredShare < 1.0 - MOSTLY_BLANK_SHARE) return;
+    var key = JSON.stringify(meta.answer_columns.map(
+      function (index) {
+        return answerOf(record, header[index]);
+      }));
+    var original = firstByAnswers.get(key);
+    if (original === undefined) {
+      firstByAnswers.set(key, record);
+    } else {
+      add(record, "duplicate-answers", "warning",
+        "every answer matches " + original.response +
+        " exactly, so the response was probably " +
+        "submitted or exported twice");
+    }
+  });
+
+  meta.hidden_columns.forEach(function (index) {
+    var filled = meta.fill[index][0];
+    var rows = meta.fill[index][1];
+    if (rows >= 5 &&
+        filled / rows <= 1.0 - HIDDEN_GAP_SHARE) {
+      findings.push({
+        response: "file",
+        code: "hidden-field-gap",
+        severity: "warning",
+        message: "hidden field " +
+          pyRepr(header[index]) + " is blank on " +
+          (rows - filled) + " of " + rows +
+          " responses, so attribution reporting misses " +
+          "that slice of the file",
+        line: null
+      });
+    }
+  });
+
+  var submits = responses
+    .map(function (record) { return record.submit; })
+    .filter(function (value) { return value !== null; })
+    .sort(function (a, b) {
+      return a.epochUs < b.epochUs ? -1 :
+        (a.epochUs > b.epochUs ? 1 : 0);
+    });
+  var index = 0;
+  while (index < submits.length) {
+    var end = index;
+    while (end + 1 < submits.length &&
+           submits[end + 1].epochUs -
+             submits[index].epochUs <=
+             BigInt(BURST_WINDOW_SECONDS) * 1000000n)
+      end++;
+    var count = end - index + 1;
+    if (count >= BURST_MIN_SUBMITS) {
+      findings.push({
+        response: "file",
+        code: "bot-burst",
+        severity: "warning",
+        message: count + " responses were submitted " +
+          "within " + BURST_WINDOW_SECONDS +
+          " seconds starting " +
+          fmtDayTimeSec(submits[index]) +
+          " UTC, the clustered pattern of a bot run " +
+          "or a form shared to a room at once",
+        line: null
+      });
+      index = end + 1;
+    } else {
+      index += 1;
+    }
+  }
+  return findings;
+}
+
+function riskLevel(score) {
+  if (score >= 20) return "HIGH";
+  if (score >= 6) return "MEDIUM";
+  return "LOW";
+}
+
+function countTable(values) {
+  var counter = new Map();
+  values.forEach(function (value) {
+    counter.set(value, (counter.get(value) || 0) + 1);
+  });
+  var entries = Array.from(counter.entries()).sort(
+    function (a, b) {
+      return b[1] - a[1] || cmpPyStr(a[0], b[0]);
+    });
+  return new Map(entries);
+}
+
+function summarize(responses, findings, asOf, opts) {
+  var errors = findings.filter(function (item) {
+    return item.severity === "error";
+  });
+  var warnings = findings.filter(function (item) {
+    return item.severity === "warning";
+  });
+  var byLine = new Map();
+  findings.forEach(function (item) {
+    if (item.line === null || item.line === undefined)
+      return;
+    if (!byLine.has(item.line)) byLine.set(item.line, [0, 0]);
+    if (item.severity === "error")
+      byLine.get(item.line)[0]++;
+    else
+      byLine.get(item.line)[1]++;
+  });
+
+  var meta = responses.length ? responses[0].meta : {
+    header: [], meta: {}, hidden_columns: [],
+    score_columns: [], answer_columns: [],
+    email_columns: [], rating_columns: [],
+    multi_groups: [], multi_columns: [], fill: []
+  };
+  var header = meta.header;
+  var emailNames = meta.email_columns.map(
+    function (index) { return header[index]; });
+
+  var perResponse = responses.map(function (record) {
+    var counts = byLine.get(record.line) || [0, 0];
+    var score = 10 * counts[0] + 3 * counts[1];
+    var email = "";
+    for (var i = 0; i < emailNames.length; i++) {
+      if (answerOf(record, emailNames[i])) {
+        email = answerOf(record, emailNames[i]);
+        break;
+      }
+    }
+    var duration = record.duration_seconds;
+    return {
+      response: record.response,
+      email: email || "-",
+      status: record.is_partial ? "Partial" : "Completed",
+      duration_seconds: duration !== null &&
+        duration >= 0 ? Math.trunc(duration) : null,
+      answered: record.answered,
+      answer_total: record.answer_total,
+      errors: counts[0],
+      warnings: counts[1],
+      score: score,
+      risk: riskLevel(score)
+    };
+  });
+  perResponse.sort(function (a, b) {
+    return b.score - a.score ||
+      cmpPyStr(a.response, b.response);
+  });
+
+  var partials = responses.filter(function (record) {
+    return record.is_partial;
+  }).length;
+  var durations = responses
+    .map(function (record) {
+      return record.duration_seconds;
+    })
+    .filter(function (value) {
+      return value !== null && value >= 0;
+    });
+  var medianDuration = null;
+  if (durations.length) {
+    var median = medianOf(durations);
+    medianDuration = Number.isInteger(median)
+      ? median : PyFloat(median);
+  }
+
+  var byType = new Map();
+  if (meta.meta.response_type !== undefined) {
+    byType = countTable(responses.map(function (record) {
+      return record.response_type_raw || "(blank)";
+    }));
+  }
+  var byEnding = new Map();
+  if (meta.meta.ending !== undefined) {
+    byEnding = countTable(responses.map(function (record) {
+      return record.ending || "(no ending)";
+    }));
+  }
+  var bySource = new Map();
+  for (var h = 0; h < meta.hidden_columns.length; h++) {
+    var hiddenIndex = meta.hidden_columns[h];
+    if (pyStrip(header[hiddenIndex]).toLowerCase() ===
+        "utm_source") {
+      bySource = countTable(responses.map(
+        function (record) {
+          return record.hidden.get(header[hiddenIndex]) ||
+            "(no utm_source)";
+        }));
+      break;
+    }
+  }
+
+  var blankRates = meta.answer_columns.map(
+    function (index) {
+      var filled = meta.fill[index][0];
+      var rows = meta.fill[index][1];
+      return {
+        question: header[index],
+        answered: filled,
+        blank: rows - filled,
+        blank_percent: rows
+          ? pyRound(100 * (rows - filled) / rows) : 0
+      };
+    });
+  blankRates.sort(function (a, b) {
+    return b.blank_percent - a.blank_percent ||
+      cmpPyStr(a.question, b.question);
+  });
+
+  var codes = new Map();
+  findings.forEach(function (item) {
+    codes.set(item.code, (codes.get(item.code) || 0) + 1);
+  });
+  var findingsByCode = new Map(
+    Array.from(codes.entries()).sort(function (a, b) {
+      return b[1] - a[1] || cmpPyStr(a[0], b[0]);
+    }));
+  var denom = Math.max(responses.length, 1);
+  var health = Math.max(0, 100 - Math.floor(
+    (100 * errors.length + 20 * warnings.length) / denom));
+  return {
+    responses: responses.length,
+    findings: findings.length,
+    errors: errors.length,
+    warnings: warnings.length,
+    health_score: health,
+    completed_responses: responses.length - partials,
+    partial_responses: partials,
+    median_duration_seconds: medianDuration,
+    speeders: codes.get("speeder") || 0,
+    duplicate_network_ids:
+      codes.get("duplicate-network-id") || 0,
+    duplicate_emails: codes.get("duplicate-email") || 0,
+    answer_columns: meta.answer_columns.length,
+    email_columns: emailNames,
+    hidden_columns: meta.hidden_columns.map(
+      function (index) { return header[index]; }),
+    score_columns: meta.score_columns.map(
+      function (index) { return header[index]; }),
+    by_response_type: byType,
+    by_ending: byEnding,
+    by_utm_source: bySource,
+    blank_rates: blankRates,
+    findings_by_code: findingsByCode,
+    per_response: perResponse
+  };
+}
+
+function renderText(summary, findings, opts, asOf) {
+  var lines = [];
+  lines.push("typeform-response-doctor " + VERSION);
+  lines.push("Responses: " + summary.responses +
+    "  Completed: " + summary.completed_responses +
+    "  Partial: " + summary.partial_responses);
+  lines.push("Audit date: " + fmtDayTime(asOf) +
+    "  Speeder minimum: " + opts.min_seconds +
+    " seconds");
+  lines.push("Health score: " + summary.health_score +
+    "/100");
+  lines.push("Errors: " + summary.errors +
+    "  Warnings: " + summary.warnings);
+  lines.push("Speeders: " + summary.speeders +
+    "  Duplicate Network IDs: " +
+    summary.duplicate_network_ids +
+    "  Duplicate emails: " + summary.duplicate_emails);
+  var median = summary.median_duration_seconds;
+  var medianText = "n/a";
+  if (median !== null) {
+    medianText = (typeof median === "object"
+      ? pyFloatRepr(median.__pyFloat)
+      : String(median)) + " seconds";
+  }
+  lines.push("Median completion time: " + medianText);
+  lines.push("Answer columns: " + summary.answer_columns +
+    "  Email columns: " +
+    (summary.email_columns.join(", ") || "none") +
+    "  Hidden fields: " +
+    (summary.hidden_columns.join(", ") || "none") +
+    "  Score columns: " +
+    (summary.score_columns.join(", ") || "none"));
+  if (summary.by_response_type.size) {
+    lines.push("");
+    lines.push("By response type:");
+    summary.by_response_type.forEach(function (count, name) {
+      lines.push("  " + name + ": " + count);
+    });
+  }
+  if (summary.by_ending.size) {
+    lines.push("By ending:");
+    summary.by_ending.forEach(function (count, name) {
+      lines.push("  " + name + ": " + count);
+    });
+  }
+  if (summary.by_utm_source.size) {
+    lines.push("By utm_source:");
+    summary.by_utm_source.forEach(function (count, name) {
+      lines.push("  " + name + ": " + count);
+    });
+  }
+  if (summary.blank_rates.length) {
+    lines.push("");
+    lines.push("Blank answers per question " +
+               "(most blank first):");
+    summary.blank_rates.slice(0, 10).forEach(
+      function (entry) {
+        lines.push("  " + cpSlice(entry.question, 48) +
+          ": " + entry.blank + " of " +
+          (entry.answered + entry.blank) + " blank (" +
+          entry.blank_percent + "%)");
+      });
+  }
+  lines.push("");
+  lines.push("Per-response health table " +
+             "(riskiest first):");
+  lines.push(padRightCp("response", 12) + " " +
+    padRightCp("email", 26) + " " +
+    padRightCp("status", 9) + " " +
+    padLeftCp("seconds", 8) + " " +
+    padLeftCp("answered", 9) + " " +
+    padLeftCp("errors", 6) + " " +
+    padLeftCp("warnings", 8) + " " +
+    padLeftCp("score", 5) + " " +
+    padRightCp("risk", 6));
+  summary.per_response.forEach(function (entry) {
+    var seconds = entry.duration_seconds;
+    lines.push(
+      padRightCp(cpSlice(entry.response, 12), 12) + " " +
+      padRightCp(cpSlice(entry.email, 26), 26) + " " +
+      padRightCp(entry.status, 9) + " " +
+      padLeftCp(seconds !== null ? seconds : "-", 8) +
+      " " +
+      padLeftCp(entry.answered + "/" +
+                entry.answer_total, 9) + " " +
+      padLeftCp(entry.errors, 6) + " " +
+      padLeftCp(entry.warnings, 8) + " " +
+      padLeftCp(entry.score, 5) + " " +
+      padRightCp(entry.risk, 6));
+  });
+  if (findings.length) {
+    lines.push("");
+    lines.push("Findings by code:");
+    summary.findings_by_code.forEach(function (count, code) {
+      lines.push("  " + code + " x" + count);
+    });
+    lines.push("");
+    lines.push("Findings:");
+    var grouped = new Map();
+    findings.forEach(function (item) {
+      var key = item.severity + "\u0000" + item.code;
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          severity: item.severity, code: item.code,
+          items: []
+        });
+      }
+      grouped.get(key).items.push(item);
+    });
+    var groups = Array.from(grouped.values()).sort(
+      function (a, b) {
+        var rankA = a.severity === "error" ? 0 : 1;
+        var rankB = b.severity === "error" ? 0 : 1;
+        return rankA - rankB ||
+          b.items.length - a.items.length ||
+          cmpPyStr(a.code, b.code);
+      });
+    groups.forEach(function (group) {
+      lines.push("[" + group.severity.toUpperCase() +
+        "] " + group.code + " x" + group.items.length);
+      var shown = opts.verbose ? group.items
+        : group.items.slice(0, opts.max_examples);
+      shown.forEach(function (item) {
+        lines.push("  " + item.response + ": " +
+                   item.message);
+      });
+      if (group.items.length > shown.length) {
+        lines.push("  ... and " +
+          (group.items.length - shown.length) +
+          " more (use --verbose)");
+      }
+    });
+  } else {
+    lines.push("");
+    lines.push("No findings. This export is clean.");
+  }
+  return lines.join("\n") + "\n";
+}
+
+function renderJson(summary, findings, asOf) {
+  var report = {
+    tool: "typeform-response-doctor",
+    version: VERSION,
+    as_of: isoDay(asOf) + "T" + pad2(asOf.h) + ":" +
+      pad2(asOf.mi) + ":" + pad2(asOf.s),
+    summary: summary,
+    findings: findings.map(function (item) {
+      return {
+        response: item.response, code: item.code,
+        severity: item.severity, message: item.message
+      };
+    })
+  };
+  return pyJson(report, 0) + "\n";
+}
+
+function csvField(value) {
+  var text = String(value);
+  if (/[",\r\n]/.test(text))
+    return '"' + text.replace(/"/g, '""') + '"';
+  return text;
+}
+function renderCsv(findings) {
+  var lines = [["response", "code", "severity", "message"]
+    .map(csvField).join(",")];
+  findings.forEach(function (item) {
+    lines.push([item.response, item.code, item.severity,
+                item.message].map(csvField).join(","));
+  });
+  return lines.join("\n") + "\n";
+}
+
+function pickOption(options, names) {
+  for (var i = 0; i < names.length; i++) {
+    if (options[names[i]] !== undefined)
+      return options[names[i]];
+  }
+  return undefined;
+}
+function parsePyInt(value) {
+  var t = asciiDigits(pyStrip(String(value)));
+  if (!/^[+-]?\d(?:_?\d)*$/.test(t)) return null;
+  if (t.replace(/[^0-9]/g, "").length > 4300) return null;
+  return BigInt(t.replace(/_/g, ""));
+}
+function intOption(value, flag, defaultValue) {
+  if (value === undefined || value === null || value === "")
+    return defaultValue;
+  if (typeof value === "number" && Number.isInteger(value))
+    return value;
+  var n = parsePyInt(value);
+  if (n === null) {
+    throw new Error("argument " + flag +
+                    ": invalid int value: " +
+                    pyRepr(String(value)));
+  }
+  return n > 1000000000n ? 1000000000
+    : (n < -1000000000n ? -1000000000 : Number(n));
+}
+function buildRun(inputText, options) {
+  var format = options.format || "text";
+  if (["text", "json", "csv"].indexOf(format) < 0) {
+    throw new Error("argument --format: invalid choice: " +
+      pyRepr(String(format)) +
+      " (choose from 'text', 'json', 'csv')");
+  }
+  if (options.json) format = "json";
+  var failOn = pickOption(options, ["failOn", "fail_on"]);
+  if (failOn !== undefined && failOn !== null &&
+      failOn !== "" &&
+      ["error", "warning", "never"].indexOf(failOn) < 0) {
+    throw new Error("argument --fail-on: invalid choice: " +
+      pyRepr(String(failOn)) +
+      " (choose from 'error', 'warning', 'never')");
+  }
+  var opts = {
+    min_seconds: intOption(
+      pickOption(options, ["minSeconds", "min_seconds"]),
+      "--min-seconds", DEFAULT_MIN_SECONDS),
+    verbose: !!options.verbose,
+    max_examples: intOption(
+      pickOption(options, ["maxExamples", "max_examples"]),
+      "--max-examples", DEFAULT_MAX_EXAMPLES)
+  };
+  if (opts.min_seconds < 0)
+    throw UsageError("--min-seconds must be at least 0");
+  if (opts.max_examples < 0)
+    throw UsageError("--max-examples must be at least 0");
+  var asOfRaw = pickOption(options, ["asOf", "as_of"]);
+  var asOf;
+  if (asOfRaw === undefined || asOfRaw === null ||
+      asOfRaw === "") {
+    var now = new Date();
+    asOf = makeDateTime(now.getUTCFullYear(),
+      now.getUTCMonth() + 1, now.getUTCDate(),
+      now.getUTCHours(), now.getUTCMinutes(),
+      now.getUTCSeconds(),
+      now.getUTCMilliseconds() * 1000, 0);
+  } else {
+    asOf = parseTimestamp(String(asOfRaw));
+    if (asOf === null) {
+      throw UsageError("--as-of " +
+                       pyRepr(String(asOfRaw)) +
+                       " is not a readable date");
+    }
+  }
+  var parsed = parseCsvText(inputText, asOf);
+  var findings = parsed.findings.concat(
+    audit(parsed.responses, asOf, opts));
+  var summary = summarize(parsed.responses, findings,
+                          asOf, opts);
+  return {
+    format: format, findings: findings,
+    summary: summary, opts: opts, asOf: asOf
+  };
+}
+// window.runTool(inputText, options): inputText is the
+// Typeform responses CSV export. Options mirror the CLI
+// flags: format ("text", "json" or "csv"), json, check,
+// strict, failOn, minSeconds, asOf, verbose and
+// maxExamples. Snake case spellings of the option names
+// are accepted too. check, strict and failOn only set
+// the CLI exit code, so they never change the printed
+// report. Fatal errors return a string starting with
+// "ERROR: ".
+window.runTool = function (inputText, options) {
+  options = options || {};
+  try {
+    var run = buildRun(inputText, options);
+    if (run.format === "json")
+      return renderJson(run.summary, run.findings,
+                        run.asOf);
+    if (run.format === "csv")
+      return renderCsv(run.findings);
+    return renderText(run.summary, run.findings,
+                      run.opts, run.asOf);
+  } catch (e) {
+    return "ERROR: " + e.message + "\n";
+  }
+};
+</script>
+<script>
+var SAMPLE = "#,Start Date (UTC),Submit Date (UTC),Network ID,Response Type,What's your name?,What's your email?,How likely are you to recommend us? (0-10),Rate speed (1-5),Rate quality (1-5),Rate support (1-5),Rate value (1-5),Which features do you use? - Reports,Which features do you use? - Alerts,Which features do you use? - Exports,Any other feedback?,score,utm_source,utm_medium,Ending\nr001,2026-12-10 09:00:00,2026-12-10 09:03:30,net-1000,Completed,Sara Kim,sara.kim@gmail.com,9,5,4,5,4,1,0,1,The weekly report saves our team an hour every Monday.,45,newsletter,email,Thank you\nr002,2026-12-11 10:11:00,2026-12-11 10:14:55,net-1001,Completed,Ana Ruiz,ana.ruiz@outlook.com,8,4,5,4,3,1,1,0,Onboarding was smooth and support replied within the hour.,52,google,cpc,Book a demo\nr003,2026-12-12 11:22:00,2026-12-12 11:26:20,net-1002,Completed,Tom Reed,tom.reed@yahoo.com,10,5,5,4,5,0,1,1,Exports could be faster but the data is always accurate.,59,partner,referral,Thank you\nr004,2026-12-13 12:33:00,2026-12-13 12:37:45,net-1003,Completed,Maya Chen,maya.chen@icloud.com,7,4,3,5,4,1,0,0,We moved our whole team over after the trial last month.,66,producthunt,social,Book a demo\nr005,2026-12-14 13:44:00,2026-12-14 13:49:10,net-1004,Completed,Jonas Weber,jonas.weber@proton.me,9,4,4,5,3,0,1,0,The alerts caught a billing problem before our customers did.,73,newsletter,email,Thank you\nr006,2026-12-15 14:55:00,2026-12-15 15:00:35,net-1005,Completed,Priya Nair,priya.nair@gmail.com,6,3,4,3,4,1,1,1,A mobile view of the dashboard would help our field team.,80,google,cpc,Book a demo\nr001,2026-12-16 09:00:00,2026-12-16 09:04:10,net-1006,Completed,Lucas Silva,lucas.silva@outlook.com,8,5,3,4,4,0,0,1,Pricing is fair for the number of seats we actually use.,87,partner,referral,Thank you\nr008,2026-12-16 14:00:00,2026-12-16 14:05:00,net-1001,Completed,Ana Ruiz,ana.ruiz@outlook.com,8,4,5,4,3,1,1,0,Onboarding was smooth and support replied within the hour.,52,google,cpc,Book a demo\nr009,2026-12-17 09:00:00,2026-12-17 09:04:00,net-1008,Completed,Noah Brown,not-an-email,7,5,4,3,5,1,1,0,It replaced three spreadsheets we used to update by hand.,51,newsletter,,Thank you\nr010,2026-12-17 11:00:00,2026-12-17 14:00:00,net-1009,Completed,Lena Fischer,info@mailinator.com,10,4,5,5,3,0,1,1,The new charts made our board update much easier to read.,58,google,,Book a demo\nr011,2026-12-17 15:00:00,2026-12-17 15:00:03,net-1010,Completed,Omar Haddad,omar.h@gmial.com,8,3,4,4,5,1,0,0,Integrations with our CRM worked without any custom code.,150,partner,,Thank you\nr012,2026-12-18 09:00:00,2026-12-18 09:00:30,net-1011,Completed,Grace Lee,a@a.com,6,4,2,4,3,0,1,0,Load times improved a lot after the spring update shipped.,72,producthunt,,Book a demo\nr013,2026-12-18 12:00:00,2026-12-18 11:50:00,net-1012,Completed,Felix Braun,felix.braun@proton.me,9,5,4,5,4,1,1,1,I would like saved filters for each of our client accounts.,79,newsletter,,Thank you\nr014,2027-01-05 10:00:00,2027-01-05 10:04:00,net-1013,Completed,Nina Petrova,nina.petrova@yahoo.com,8,4,5,4,3,0,0,1,Support sent a short video that solved our import problem.,86,google,,Book a demo\nr015,2026-12-18 16:00:00,not-a-date,net-1014,Completed,David Osei,david.osei@gmail.com,10,5,5,4,5,1,0,1,The audit log gives our finance team real peace of mind.,93,partner,,Thank you\nr016,2026-12-19 09:00:00,2026-12-19 09:02:00,net-1015,Partial,Hana Sato,hana.sato@icloud.com,,,,,,,,,,,producthunt,,\nr017,2026-12-19 11:00:00,2026-12-19 11:01:30,net-1016,Partial,,,,,,,,,,,,,,,\nr018,2026-12-19 14:00:00,,net-1017,Completed,Ivy Zhang,ivy.zhang@gmail.com,6,3,4,3,4,1,0,0,Bulk editing tags is still slower than I would like it.,64,google,,Book a demo\n,2026-12-20 09:00:00,2026-12-20 09:04:20,,Completed,Paul Dubois,paul.dubois@yahoo.com,8,5,3,4,4,0,1,0,The summary email every Friday is genuinely useful to us.,71,partner,,Thank you\nr020,,2026-12-20 12:04:40,net-1019,Completed,Ruth Cohen,,9,3,5,5,4,1,1,1,Dark mode would be kind on the eyes during night shifts.,78,producthunt,social,Book a demo\nr021,2026-12-20 15:00:00,2026-12-20 15:03:50,net-1020,Completed,Samir Patel,samir.patel@gmail.com,3,3,3,3,3,0,0,0,We trust the numbers now that duplicates are easy to spot.,85,newsletter,email,Thank you\nr022,2026-12-21 09:00:00,2026-12-21 09:04:10,net-1021,Completed,Tara Murphy,tara.murphy@outlook.com,10,4,5,5,3,1,0,1,test,92,google,cpc,Book a demo\nr023,2026-12-21 12:00:00,2026-12-21 12:04:30,net-1022,Completed,Victor Lind,victor.lind@icloud.com,8,3,4,4,5,1,1,0,ASDFGH ASDFGH ASDFGH ASDFGH,49,partner,referral,Thank you\nr024,2026-12-21 15:00:00,2026-12-21 15:04:00,net-1023,Completed,Wendy Ho,wendy.ho@yahoo.com,6,4,2,4,3,0,1,1,Permissions per project keep client data properly separated.,-5,producthunt,social,Book a demo\nr025,2026-12-21 17:00:00,2026-12-21 17:05:00,net-1024,Completed,Yusuf Ali,yusuf.ali@gmail.com,9,5,4,5,4,yes,1,0,Offline drafts saved a survey session on a train journey.,high,newsletter,email,Thank you\nr026,2026-12-22 08:00:00,2026-12-22 08:03:20,net-1025,Partial,Zoe Martin,zoe.martin@outlook.com,8,4,5,,,0,1,0,,55,google,cpc,\nr027,2026-12-22 13:00:00,2026-12-22 13:04:50,net-1026,Completed,,adam.novak@proton.me,10,5,5,4,5,1,1,1,,77,partner,referral,\nr028,2026-12-22 08:56:00,2026-12-22 09:00:00,net-1027,Completed,Beth Carter,beth.carter@gmail.com,7,4,3,5,4,0,0,1,Response notifications arrive exactly when we expect them.,84,producthunt,social,Book a demo\nr029,2026-12-22 08:55:55,2026-12-22 09:00:10,net-1028,Completed,Carl Jensen,carl.jensen@yahoo.com,9,4,4,5,3,1,0,1,The help centre articles are short and actually current.,91,newsletter,email,Thank you\nr030,2026-12-22 08:55:50,2026-12-22 09:00:20,net-1029,Completed,Dana White,dana.white@icloud.com,6,3,4,3,4,1,1,0,We renewed early because the team refused to go back.,48,google,cpc,Book a demo\nr031,2026-12-22 08:55:45,2026-12-22 09:00:30,net-1030,Completed,Eli Cohen,eli.cohen@outlook.com,8,5,3,4,4,0,1,1,Conditional logic questions cut our form length in half.,55,partner,referral,Thank you\nr032,2026-12-22 08:55:40,2026-12-22 09:00:40,net-1031,Completed,Fay Ahmed,fay.ahmed@gmail.com,9,3,5,5,4,1,0,0,A yearly billing discount would suit our budget cycle.,62,producthunt,social,Book a demo\nr033,2026-12-22 08:55:35,2026-12-22 09:00:50,net-1032,Completed,Gus Meyer,gus.meyer@proton.me,7,5,4,3,5,0,1,0,The mobile form feels native and respondents finish it.,69,newsletter,email,Thank you\nr099,2026-12-22 10:00:00,only-three-fields\n";
+var inputEl = document.getElementById("input");
+var outEl = document.getElementById("out");
+var formatEl = document.getElementById("opt-format");
+var asOfEl = document.getElementById("opt-as-of");
+var minSecondsEl = document.getElementById("opt-min-seconds");
+var failOnEl = document.getElementById("opt-fail-on");
+var maxEl = document.getElementById("opt-max");
+var jsonEl = document.getElementById("opt-json");
+var checkEl = document.getElementById("opt-check");
+var strictEl = document.getElementById("opt-strict");
+var verboseEl = document.getElementById("opt-verbose");
+var lastReport = "";
+function loadFile(file) {
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    inputEl.value = String(reader.result || "");
+    runNow();
+  };
+  reader.readAsText(file);
+}
+document.getElementById("file").addEventListener("change", function (ev) {
+  loadFile(ev.target.files && ev.target.files[0]);
+});
+inputEl.addEventListener("dragover", function (ev) {
+  ev.preventDefault();
+});
+inputEl.addEventListener("drop", function (ev) {
+  ev.preventDefault();
+  var files = ev.dataTransfer && ev.dataTransfer.files;
+  if (files && files.length) {
+    loadFile(files[0]);
+  } else if (ev.dataTransfer) {
+    inputEl.value = ev.dataTransfer.getData("text/plain");
+    runNow();
+  }
+});
+function currentOptions() {
+  return {
+    format: formatEl.value,
+    asOf: asOfEl.value === "" ? undefined : asOfEl.value,
+    minSeconds: minSecondsEl.value,
+    failOn: failOnEl.value,
+    maxExamples: maxEl.value,
+    json: jsonEl.checked,
+    check: checkEl.checked,
+    strict: strictEl.checked,
+    verbose: verboseEl.checked
+  };
+}
+function runNow() {
+  try {
+    lastReport = window.runTool(inputEl.value, currentOptions());
+    outEl.textContent = lastReport;
+  } catch (e) {
+    lastReport = "ERROR: " + e.message + "\n";
+    outEl.textContent = lastReport;
+  }
+}
+function loadSample() {
+  inputEl.value = SAMPLE;
+  formatEl.value = "text";
+  asOfEl.value = "2026-12-24";
+  minSecondsEl.value = "10";
+  failOnEl.value = "error";
+  maxEl.value = "5";
+  jsonEl.checked = false;
+  checkEl.checked = false;
+  strictEl.checked = false;
+  verboseEl.checked = false;
+}
+function downloadText(text, name) {
+  var blob = new Blob([text], { type: "text/plain" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+document.getElementById("sample").addEventListener("click", function () {
+  loadSample();
+  runNow();
+});
+document.getElementById("run").addEventListener("click", runNow);
+document.getElementById("download").addEventListener("click", function () {
+  var text = lastReport || outEl.textContent;
+  var isJson = jsonEl.checked || formatEl.value === "json";
+  downloadText(text, isJson
+    ? "typeform-response-report.json"
+    : (formatEl.value === "csv" ? "typeform-response-report.csv"
+                                : "typeform-response-report.txt"));
+});
+loadSample();
+runNow();
+</script>
+</body>
+</html>
