@@ -767,6 +767,43 @@ class TestSummaryAndRender(unittest.TestCase):
         self.assertEqual(summary["by_ending"],
                          {"Thank you": 6})
 
+    def test_source_quality(self):
+        # The duplicate belongs to the later row's source.
+        rows = make_rows(6, {
+            1: {"type": "Partial"},
+            2: {"email": "not-an-email"},
+            3: {"utm_source": "partner",
+                "email": "person0+promo@gmail.com"},
+            4: {"utm_source": "partner",
+                "start": "2026-12-20 10:00:00",
+                "submit": "2026-12-20 10:00:03"},
+        })
+        summary, _, findings = self.summary_for(rows)
+        report = json.loads(
+            doctor.render_json(summary, findings, AS_OF))
+        self.assertEqual(report["summary"]["by_utm_source_quality"], {
+            "newsletter": {"responses": 4, "partials": 1,
+                           "speeders": 0, "duplicate_emails": 0,
+                           "invalid_emails": 1},
+            "partner": {"responses": 2, "partials": 0,
+                        "speeders": 1, "duplicate_emails": 1,
+                        "invalid_emails": 0},
+        })
+        text = doctor.render_text(summary, findings,
+                                  doctor.default_opts(), AS_OF)
+        lines = [line.split() for line in text.splitlines()]
+        self.assertIn(["newsletter", "4", "1", "0", "0", "1"], lines)
+        self.assertIn(["partner", "2", "0", "1", "1", "0"], lines)
+
+    def test_no_quality_table_without_utm_source(self):
+        text = HEADER_LINE.replace("utm_source", "utm_campaign")
+        responses, findings = audit_text(text + "\n" + make_row())
+        summary = doctor.summarize(responses, findings, AS_OF)
+        self.assertNotIn("by_utm_source_quality", summary)
+        text = doctor.render_text(summary, findings,
+                                  doctor.default_opts(), AS_OF)
+        self.assertNotIn("Quality by utm_source", text)
+
     def test_by_utm_source(self):
         rows = make_rows(6, {1: {"utm_source": "google"},
                              2: {"utm_source": ""}})
@@ -774,6 +811,8 @@ class TestSummaryAndRender(unittest.TestCase):
         self.assertEqual(summary["by_utm_source"]["google"], 1)
         self.assertEqual(
             summary["by_utm_source"]["(no utm_source)"], 1)
+        quality = summary["by_utm_source_quality"]
+        self.assertEqual(quality["(no utm_source)"]["responses"], 1)
 
     def test_blank_rates(self):
         rows = make_rows(10, {1: {"feedback": ""},
