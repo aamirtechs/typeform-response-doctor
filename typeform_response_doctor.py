@@ -1342,13 +1342,35 @@ def summarize(responses, findings, as_of, opts=None):
             record["ending"] or "(no ending)"
             for record in responses)
     by_source = {}
+    quality = {}
     for index in meta["hidden_columns"]:
-        if header[index].strip().lower() == "utm_source":
-            by_source = count_table(
-                record["hidden"].get(header[index])
-                or "(no utm_source)"
-                for record in responses)
-            break
+        if header[index].strip().lower() != "utm_source":
+            continue
+        source_by_line = {
+            record["line"]: (record["hidden"].get(header[index])
+                             or "(no utm_source)")
+            for record in responses
+        }
+        by_source = count_table(source_by_line.values())
+        quality = {
+            name: {"responses": count, "partials": 0,
+                   "speeders": 0, "duplicate_emails": 0,
+                   "invalid_emails": 0}
+            for name, count in by_source.items()
+        }
+        for record in responses:
+            if record["is_partial"]:
+                quality[source_by_line[record["line"]]]["partials"] += 1
+        # Attribute existing findings to the flagged row, even
+        # when the original email came from a different source.
+        metrics = {"speeder": "speeders",
+                   "duplicate-email": "duplicate_emails",
+                   "invalid-email": "invalid_emails"}
+        for item in findings:
+            if item.code in metrics and item.line in source_by_line:
+                source = source_by_line[item.line]
+                quality[source][metrics[item.code]] += 1
+        break
 
     blank_rates = []
     for index in meta["answer_columns"]:
@@ -1369,7 +1391,7 @@ def summarize(responses, findings, as_of, opts=None):
     health = max(
         0, 100 - (100 * len(errors)
                   + 20 * len(warnings)) // denom)
-    return {
+    result = {
         "responses": len(responses),
         "findings": len(findings),
         "errors": len(errors),
@@ -1397,6 +1419,9 @@ def summarize(responses, findings, as_of, opts=None):
             key=lambda item: (-item[1], item[0]))),
         "per_response": per_response,
     }
+    if quality:
+        result["by_utm_source_quality"] = quality
+    return result
 
 
 def render_text(summary, findings, opts, as_of):
@@ -1448,6 +1473,18 @@ def render_text(summary, findings, opts, as_of):
         lines.append("By utm_source:")
         for name, count in summary["by_utm_source"].items():
             lines.append("  %s: %d" % (name, count))
+    quality = summary.get("by_utm_source_quality")
+    if quality:
+        lines.append("")
+        lines.append("Quality by utm_source:")
+        columns = ("responses", "partials", "speeders",
+                   "duplicate_emails", "invalid_emails")
+        width = max(len("utm_source"), max(map(len, quality)))
+        fmt = "%-*s  %9s  %8s  %8s  %16s  %14s"
+        lines.append(fmt % (width, "utm_source", *columns))
+        for name, stats in quality.items():
+            values = [stats[key] for key in columns]
+            lines.append(fmt % (width, name, *values))
     if summary["blank_rates"]:
         lines.append("")
         lines.append("Blank answers per question "

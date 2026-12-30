@@ -154,7 +154,7 @@ export).
 
 Real output from the bundled messy sample
 (`examples/sample.csv`, 34 data rows, one of them
-malformed, so 33 responses), first 45 lines:
+malformed, so 33 responses), first 53 lines:
 
 ```text
 typeform-response-doctor 1.0.0
@@ -179,6 +179,14 @@ By utm_source:
   partner: 8
   producthunt: 7
   (no utm_source): 1
+
+Quality by utm_source:
+utm_source       responses  partials  speeders  duplicate_emails  invalid_emails
+google                   9         1         0                 1               0
+newsletter               8         0         0                 0               1
+partner                  8         0         1                 0               0
+producthunt              7         1         0                 0               0
+(no utm_source)          1         1         0                 0               0
 
 Blank answers per question (most blank first):
   Any other feedback?: 4 of 33 blank (12%)
@@ -352,6 +360,13 @@ per-response health table ranked riskiest first (risk
 score 10 per error and 3 per warning; HIGH at 20 or
 more, MEDIUM at 6 or more), and findings by code.
 
+When the export includes `utm_source`, the text report
+and JSON `summary.by_utm_source_quality` show responses,
+partials, speeders, duplicate emails and invalid emails
+by source. Blank sources appear under `(no utm_source)`.
+A repeat email counts against the source of the later
+submission, even if the first came from another campaign.
+
 ## Health score
 
 ```text
@@ -408,7 +423,7 @@ exports over time, not a grade.
 python3 -m unittest discover -s tests
 ```
 
-131 tests, zero dependencies. Examples live in
+133 tests, zero dependencies. Examples live in
 `examples/` and are covered by the test suite, so the
 numbers in this README cannot drift silently.
 
