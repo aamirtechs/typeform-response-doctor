@@ -891,10 +891,10 @@ class TestCli(unittest.TestCase):
             code = doctor.main(argv)
         return code, stdout.getvalue(), stderr.getvalue()
 
-    def write_csv(self, rows):
+    def write_csv(self, rows, encoding="utf-8"):
         handle = tempfile.NamedTemporaryFile(
             "w", suffix=".csv", delete=False,
-            encoding="utf-8")
+            encoding=encoding)
         handle.write(HEADER_LINE + "\n" + "\n".join(rows)
                      + "\n")
         handle.close()
@@ -902,11 +902,22 @@ class TestCli(unittest.TestCase):
         return handle.name
 
     def test_main_clean_exit_0(self):
-        path = self.write_csv(make_rows(6))
-        code, out, _ = self.run_main(
-            [path, "--as-of", "2026-12-24"])
-        self.assertEqual(code, 0)
-        self.assertIn("Health score: 100/100", out)
+        for encoding, name, flags in (
+                ("utf-8", "Sara Kim", []),
+                ("utf-8-sig", "Zoë", []),
+                ("latin-1", "José", ["--encoding", "latin-1"]),
+                ("cp1252", "O’Neil", ["--encoding", "windows-1252"])):
+            with self.subTest(encoding=encoding):
+                # The report shows the response ID, not the name answer.
+                rows = make_rows(6, {0: {"token": name, "name": name}})
+                path = self.write_csv(rows, encoding)
+                code, out, _ = self.run_main(
+                    [path, "--as-of", "2026-12-24"] + flags)
+                self.assertEqual(code, 0)
+                self.assertIn("Health score: 100/100", out)
+                self.assertIn(name, out)
+                parsed, _ = doctor.parse_csv(path, AS_OF, encoding)
+                self.assertEqual(parsed[0]["answers"]["What's your name?"], name)
 
     def test_main_error_exit_1(self):
         path = self.write_csv(
@@ -994,11 +1005,31 @@ class TestCli(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Responses: 6", out)
 
-    def test_main_missing_file_exit_2(self):
+        rows = make_rows(6, {0: {"token": "José"}})
+        with open(self.write_csv(rows, "latin-1"), encoding="utf-8") as stream:
+            sys.stdin = stream
+            try:
+                code, out, _ = self.run_main(
+                    ["-", "--encoding", "latin-1", "--as-of", "2026-12-24"])
+                self.assertEqual(code, 0)
+                self.assertIn("José", out)
+                os.fstat(stream.fileno())
+            finally:
+                sys.stdin = old_stdin
+
+    def test_main_input_errors_exit_2(self):
         code, _, err = self.run_main(
             ["/nonexistent/responses.csv"])
         self.assertEqual(code, 2)
         self.assertIn("error:", err)
+
+        path = self.write_csv(make_rows(6, {0: {"name": "José"}}), "latin-1")
+        code, _, err = self.run_main([path])
+        self.assertEqual(code, 2)
+        self.assertIn("decode", err)
+        code, _, err = self.run_main([path, "--encoding", "unknown-codec"])
+        self.assertEqual(code, 2)
+        self.assertIn("--encoding", err)
 
     def test_main_bad_as_of_exit_2(self):
         path = self.write_csv(make_rows(3))

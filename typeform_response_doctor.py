@@ -526,29 +526,40 @@ def parse_csv_text(text, as_of):
     return _parse_reader(reader, "<text>", as_of)
 
 
-def parse_csv(path, as_of):
+def parse_csv(path, as_of, encoding=None):
     """Parse a Typeform responses CSV export.
 
     Returns (responses, findings). Rows with the wrong
     number of fields are reported and skipped, never a
-    crash. A UTF-8 BOM header is handled. The path "-"
-    reads from stdin. A file with no Start Date, no
-    Submit Date and no Network ID column is rejected,
+    crash. Files default to UTF-8 with an optional BOM.
+    The path "-" uses stdin's encoding unless overridden.
+    A file with no Start Date, no Submit Date and no
+    Network ID column is rejected,
     because nothing in it ties it to a Typeform export;
     one or two of them missing is reported once for
     the whole file and the remaining checks still run.
     """
-    if path == "-":
+    if path == "-" and encoding is None:
         reader = csv.reader(sys.stdin)
         return _parse_reader(reader, "stdin", as_of)
     try:
-        handle = open(path, newline="",
-                      encoding="utf-8-sig")
+        if path == "-":
+            # Decode the input without closing stdin's file descriptor.
+            handle = open(sys.stdin.fileno(), newline="",
+                          encoding=encoding, closefd=False)
+        else:
+            if encoding is None:
+                encoding = "utf-8-sig"
+            handle = open(path, newline="", encoding=encoding)
+    except LookupError:
+        raise ValueError("unknown text encoding for --encoding: %r"
+                         % encoding)
     except OSError as exc:
         raise ValueError("cannot read %s: %s" % (path, exc))
     with handle:
         reader = csv.reader(handle)
-        return _parse_reader(reader, path, as_of)
+        source = "stdin" if path == "-" else path
+        return _parse_reader(reader, source, as_of)
 
 
 def _classify_columns(header, rows):
@@ -1593,6 +1604,10 @@ def build_parser():
                         help="Typeform responses CSV to "
                         "audit, or - to read from stdin")
     parser.add_argument(
+        "--encoding", metavar="NAME",
+        help="CSV input encoding, for example latin-1 or "
+        "windows-1252 (files default to UTF-8 with optional BOM)")
+    parser.add_argument(
         "--min-seconds", type=int,
         default=DEFAULT_MIN_SECONDS,
         help="a response submitted in under this many "
@@ -1658,7 +1673,8 @@ def main(argv=None):
         "verbose": args.verbose,
     })
     try:
-        responses, findings = parse_csv(args.csv_file, as_of)
+        responses, findings = parse_csv(args.csv_file, as_of,
+                                        args.encoding)
     except ValueError as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2

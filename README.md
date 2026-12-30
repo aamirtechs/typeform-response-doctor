@@ -122,6 +122,9 @@ python3 typeform_response_doctor.py responses.csv --strict
 # A longer form: under 30 seconds is a speeder
 python3 typeform_response_doctor.py responses.csv --min-seconds 30
 
+# Read an export saved by a spreadsheet in Windows-1252
+python3 typeform_response_doctor.py responses.csv --encoding windows-1252
+
 # Machine-readable findings for a cleaning spreadsheet
 python3 typeform_response_doctor.py responses.csv --format csv --out findings.csv
 python3 typeform_response_doctor.py responses.csv --json
@@ -133,6 +136,7 @@ cat responses.csv | python3 typeform_response_doctor.py -
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `csv_file` | required | Typeform responses CSV path, or `-` for stdin |
+| `--encoding NAME` | UTF-8 with optional BOM for files, stdin's encoding for pipes | Decode the CSV using the specified encoding, such as `latin-1` or `windows-1252` |
 | `--format text\|json\|csv` | `text` | Report format; csv is one finding per row |
 | `--json` | off | Shortcut for `--format json` |
 | `--check` | off | CI gate: exit 1 when any error is found |
