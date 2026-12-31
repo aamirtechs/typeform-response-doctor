@@ -520,13 +520,15 @@ def default_opts():
     }
 
 
-def parse_csv_text(text, as_of):
+def parse_csv_text(text, as_of, hidden_fields=None):
     """Parse CSV text and return (responses, findings)."""
     reader = csv.reader(io.StringIO(text))
-    return _parse_reader(reader, "<text>", as_of)
+    return _parse_reader(reader, "<text>", as_of,
+                         hidden_fields=hidden_fields)
 
 
-def parse_csv(path, as_of, encoding=None):
+def parse_csv(path, as_of, encoding=None,
+              hidden_fields=None):
     """Parse a Typeform responses CSV export.
 
     Returns (responses, findings). Rows with the wrong
@@ -541,7 +543,8 @@ def parse_csv(path, as_of, encoding=None):
     """
     if path == "-" and encoding is None:
         reader = csv.reader(sys.stdin)
-        return _parse_reader(reader, "stdin", as_of)
+        return _parse_reader(reader, "stdin", as_of,
+                             hidden_fields=hidden_fields)
     try:
         if path == "-":
             # Decode the input without closing stdin's file descriptor.
@@ -559,10 +562,11 @@ def parse_csv(path, as_of, encoding=None):
     with handle:
         reader = csv.reader(handle)
         source = "stdin" if path == "-" else path
-        return _parse_reader(reader, source, as_of)
+        return _parse_reader(reader, source, as_of,
+                             hidden_fields=hidden_fields)
 
 
-def _classify_columns(header, rows):
+def _classify_columns(header, rows, hidden_fields=()):
     """Infer the role of every column in the export.
 
     Meta columns match header aliases. Hidden fields
@@ -590,7 +594,7 @@ def _classify_columns(header, rows):
     for index, name in enumerate(header):
         if index in claimed:
             continue
-        if is_hidden_field(name):
+        if is_hidden_field(name) or name in hidden_fields:
             hidden.append(index)
         elif is_score_column(name):
             score.append(index)
@@ -689,7 +693,8 @@ def _classify_columns(header, rows):
     }
 
 
-def _parse_reader(reader, source, as_of):
+def _parse_reader(reader, source, as_of,
+                  hidden_fields=None):
     """Parse rows from a csv reader into responses and findings."""
     findings = []
     try:
@@ -719,6 +724,11 @@ def _parse_reader(reader, source, as_of):
                ", ".join(FIELD_HEADERS["submit"]),
                ", ".join(FIELD_HEADERS["network"]),
                ", ".join(header)))
+    hidden_fields = set(hidden_fields or ())
+    for name in sorted(hidden_fields):
+        if not name or name not in header:
+            raise ValueError("unknown column for --hidden-field: %r"
+                             % name)
     missing_labels = {
         "start": ("missing-start-column", "Start Date"),
         "submit": ("missing-submit-column", "Submit Date"),
@@ -750,7 +760,8 @@ def _parse_reader(reader, source, as_of):
         raw_rows.append((line_number, row))
 
     meta = _classify_columns(
-        header, [row for _, row in raw_rows])
+        header, [row for _, row in raw_rows],
+        hidden_fields=hidden_fields)
     columns = meta["meta"]
 
     def cell(row, field):
@@ -1608,6 +1619,11 @@ def build_parser():
         help="CSV input encoding, for example latin-1 or "
         "windows-1252 (files default to UTF-8 with optional BOM)")
     parser.add_argument(
+        "--hidden-field", action="append",
+        metavar="NAME",
+        help="treat an exact CSV header as a hidden field "
+        "for this run (repeatable)")
+    parser.add_argument(
         "--min-seconds", type=int,
         default=DEFAULT_MIN_SECONDS,
         help="a response submitted in under this many "
@@ -1673,8 +1689,9 @@ def main(argv=None):
         "verbose": args.verbose,
     })
     try:
-        responses, findings = parse_csv(args.csv_file, as_of,
-                                        args.encoding)
+        responses, findings = parse_csv(
+            args.csv_file, as_of, args.encoding,
+            args.hidden_field)
     except ValueError as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2
