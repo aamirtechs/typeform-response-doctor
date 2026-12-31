@@ -891,11 +891,12 @@ class TestCli(unittest.TestCase):
             code = doctor.main(argv)
         return code, stdout.getvalue(), stderr.getvalue()
 
-    def write_csv(self, rows, encoding="utf-8"):
+    def write_csv(self, rows, encoding="utf-8",
+                  header_line=HEADER_LINE):
         handle = tempfile.NamedTemporaryFile(
             "w", suffix=".csv", delete=False,
             encoding=encoding)
-        handle.write(HEADER_LINE + "\n" + "\n".join(rows)
+        handle.write(header_line + "\n" + "\n".join(rows)
                      + "\n")
         handle.close()
         self.addCleanup(os.unlink, handle.name)
@@ -1054,6 +1055,60 @@ class TestCli(unittest.TestCase):
              "--min-seconds", "30"])
         self.assertEqual(code, 0)
         self.assertIn("speeder", out)
+
+    def test_hidden_field_gap_and_answer_counts(self):
+        rows = [row + ("," if i < 3 else ",pro")
+                for i, row in enumerate(make_rows(10))]
+        path = self.write_csv(rows, header_line=HEADER_LINE + ",plan")
+        args = [path, "--as-of", "2026-12-24", "--json"]
+        code, out, _ = self.run_main(args)
+        self.assertEqual(code, 0)
+        report = json.loads(out)
+        self.assertEqual(report["findings"], [])
+        summary = report["summary"]
+        self.assertEqual(summary["answer_columns"], 12)
+        self.assertIn("plan", [q["question"] for q in summary["blank_rates"]])
+
+        code, out, _ = self.run_main(args + ["--hidden-field", "plan"])
+        self.assertEqual(code, 0)
+        report = json.loads(out)
+        self.assertEqual([f["code"] for f in report["findings"]],
+                         ["hidden-field-gap"])
+        summary = report["summary"]
+        self.assertEqual(summary["answer_columns"], 11)
+        self.assertNotIn("plan", [q["question"] for q in summary["blank_rates"]])
+        for row in summary["per_response"]:
+            self.assertEqual((row["answered"], row["answer_total"]), (11, 11))
+
+    def test_hidden_field_repeated_flags(self):
+        path = self.write_csv(
+            [row + ",pro,gold" for row in make_rows(5)],
+            header_line=HEADER_LINE + ",plan,tier")
+        code, out, _ = self.run_main([
+            path, "--json", "--hidden-field", "plan",
+            "--hidden-field", "tier", "--hidden-field", "plan"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["summary"]["hidden_columns"],
+                         ["utm_source", "utm_medium", "plan", "tier"])
+
+    def test_hidden_field_matches_only_the_named_header(self):
+        path = self.write_csv(
+            [row + ",pro,yes" for row in make_rows(5)],
+            header_line=HEADER_LINE + ",plan,Plan")
+        code, out, _ = self.run_main([path, "--json", "--hidden-field", "plan"])
+        self.assertEqual(code, 0)
+        summary = json.loads(out)["summary"]
+        self.assertIn("Plan", [q["question"] for q in summary["blank_rates"]])
+        self.assertNotIn("Plan", summary["hidden_columns"])
+
+    def test_unknown_hidden_field_exits_2(self):
+        path = self.write_csv(make_rows(3))
+        code, out, err = self.run_main([
+            path, "--hidden-field", "utm_source", "--hidden-field", "missing"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("--hidden-field", err)
+        self.assertIn("missing", err)
 
     def test_version_flag(self):
         stdout = io.StringIO()

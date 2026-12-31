@@ -66,7 +66,10 @@ Hidden fields are recognised by attribution names
 (`utm_source`, `utm_medium`, `utm_campaign`,
 `utm_term`, `utm_content`, `gclid`, `fbclid`,
 `msclkid`, `ref`, `referrer`) and explicit `hidden_`
-prefixes. A `score` column, or one ending in ` score`,
+prefixes. Use `--hidden-field NAME` for each custom
+hidden field. Match the header exactly, including
+case. Metadata columns keep their usual roles.
+A `score` column, or one ending in ` score`,
 is read as a score variable. Everything else is an
 answer column, and answer columns are read as email
 columns by header or by content (at least half the
@@ -125,6 +128,9 @@ python3 typeform_response_doctor.py responses.csv --min-seconds 30
 # Read an export saved by a spreadsheet in Windows-1252
 python3 typeform_response_doctor.py responses.csv --encoding windows-1252
 
+# Mark custom CSV headers as hidden fields for this run
+python3 typeform_response_doctor.py responses.csv --hidden-field plan --hidden-field tier
+
 # Machine-readable findings for a cleaning spreadsheet
 python3 typeform_response_doctor.py responses.csv --format csv --out findings.csv
 python3 typeform_response_doctor.py responses.csv --json
@@ -137,6 +143,7 @@ cat responses.csv | python3 typeform_response_doctor.py -
 | --- | --- | --- |
 | `csv_file` | required | Typeform responses CSV path, or `-` for stdin |
 | `--encoding NAME` | UTF-8 with optional BOM for files, stdin's encoding for pipes | Decode the CSV using the specified encoding, such as `latin-1` or `windows-1252` |
+| `--hidden-field NAME` | none | Exclude a named hidden field from answer counts and blank rates. Repeat for each field. Unknown names exit with code 2. |
 | `--format text\|json\|csv` | `text` | Report format; csv is one finding per row |
 | `--json` | off | Shortcut for `--format json` |
 | `--check` | off | CI gate: exit 1 when any error is found |
@@ -391,10 +398,12 @@ exports over time, not a grade.
   column the tool cannot read is treated as plain text
   answers, never guessed into a stricter role.
 * Only attribution names and `hidden_` prefixes count
-  as hidden fields. An arbitrary hidden field name
-  cannot be told apart from a question, so it is
-  audited as an answer column instead of being
-  invented as attribution.
+  as hidden fields by default. An arbitrary hidden
+  field name cannot be told apart from a question, so
+  it is audited as an answer column instead of being
+  invented as attribution. Pass `--hidden-field NAME`
+  (repeatable) when an export carries custom hidden
+  fields.
 * A shared Network ID warns rather than errors, because
   an office or campus network legitimately sends many
   responses. Typeform suggests Network ID for duplicate
@@ -427,7 +436,7 @@ exports over time, not a grade.
 python3 -m unittest discover -s tests
 ```
 
-133 tests, zero dependencies. Examples live in
+137 tests, zero dependencies. Examples live in
 `examples/` and are covered by the test suite, so the
 numbers in this README cannot drift silently.
 
